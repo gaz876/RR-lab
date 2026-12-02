@@ -68,4 +68,15 @@ jobs:
           test -s "${output[0]}"
           sha256sum "${output[0]}"
           ls -l "${output[0]}"
+          mkdir -p "$RUNNER_TEMP/package-artifact"
+          cp "${output[0]}" "$RUNNER_TEMP/package-artifact/"
+          (cd "$RUNNER_TEMP/package-artifact" && sha256sum * > SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/package-artifact/SOURCE_COMMIT"
           printf 'Laboratory package built; no deployment or release\n'
+      - name: Retain lab package for offline inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rr-diagnostics-${{ matrix.version }}-${{ matrix.extension }}
+          path: ${{ runner.temp }}/package-artifact/
+          if-no-files-found: error
+          retention-days: 7
