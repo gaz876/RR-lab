@@ -1,4 +1,4 @@
-name: Vendor 3.12.4 image checksum
+name: Vendor 3.12.4 offline compatibility inventory
 on:
   push:
     paths:
@@ -7,16 +7,47 @@ on:
 permissions:
   contents: read
 jobs:
-  checksum:
+  inventory:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Fetch public image and report checksums only
+      - name: Fetch public vendor image and compare supplied checksums
         run: |
           set -euo pipefail
-          image="$RUNNER_TEMP/vendor-3124.bin"
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 --max-filesize 134217728 --output "$image" 'https://routerich.ru/firmware-files/3.12.4/USB3.0_routerich_24.10.8_RR3124_ax3000.bin'
-          wc -c "$image"
+          url='https://routerich.ru/firmware-files/3.12.4/USB3.0_routerich_24.10.8_RR3124_ax3000.bin'
+          image="$RUNNER_TEMP/vendor.bin"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 --max-filesize 134217728 --output "$image" "$url"
+          # MD5 supplied by owner, publication not independently confirmed.
+          # SHA-256 observed on previous download, not a publisher signature.
+          # These are consistency checks for offline inventory, not installation authorization.
           md5sum "$image"
           sha256sum "$image"
-          printf 'Download consistency only; publisher checksum not yet confirmed. No extraction or execution.\n'
+          printf '%s  %s\n' '333f3decb2d451457446ec56ba90d175' "$image" | md5sum -c -
+          printf '%s  %s\n' '63d8ba3acf65e658acd1ff549a1bafbebdb067646317258e59b141d9d46b0706' "$image" | sha256sum -c -
+      - name: Read image format and expected package inventory only
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          python3 - <<'PY'
+          import os, pathlib, tarfile
+          image = pathlib.Path(os.environ['RUNNER_TEMP']) / 'vendor.bin'
+          output = image.with_name('rootfs.squashfs')
+          with tarfile.open(image, mode='r:*') as archive:
+              candidates = [m for m in archive.getmembers() if m.isfile() and m.name.rsplit('/',1)[-1] == 'root']
+              if len(candidates) != 1 or candidates[0].size > 134217728:
+                  raise SystemExit('Unexpected image layout; stop without unpacking')
+              root = archive.extractfile(candidates[0]).read()
+              if root[:4] != b'hsqs':
+                  raise SystemExit('Root is not plain SquashFS; stop')
+              output.write_bytes(root)
+          PY
+          unsquashfs -ll "$RUNNER_TEMP/rootfs.squashfs" > "$RUNNER_TEMP/inventory.txt"
+          for entry in bin/ash bin/busybox sbin/procd bin/ubus sbin/ubus usr/bin/curl etc/ssl/certs/ca-certificates.crt bin/apk sbin/apk usr/bin/apk bin/opkg usr/bin/opkg etc/rc.common; do
+            if grep -Eq "squashfs-root/$entry([[:space:]]|$)" "$RUNNER_TEMP/inventory.txt"; then
+              printf 'present: %s\n' "$entry"
+            else
+              printf 'not observed at path: %s\n' "$entry"
+            fi
+          done
+          printf 'Static path inventory only; no firmware execution or installation\n'
