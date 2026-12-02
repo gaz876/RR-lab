@@ -35,7 +35,7 @@ jobs:
       - name: Install host prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zlib1g-dev file wget zstd
+          sudo apt-get install -y --no-install-recommends build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zlib1g-dev file wget zstd fakeroot
       - name: Fetch and verify pinned upstream SDK
         env:
           VERSION: ${{ matrix.version }}
@@ -73,6 +73,13 @@ jobs:
           (cd "$RUNNER_TEMP/package-artifact" && sha256sum * > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/package-artifact/SOURCE_COMMIT"
           printf 'Laboratory package built; no deployment or release\n'
+      - name: Retain lab package for offline inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rr-diagnostics-${{ matrix.version }}-${{ matrix.extension }}
+          path: ${{ runner.temp }}/package-artifact/
+          if-no-files-found: error
+          retention-days: 7
       - name: Test package installation and removal in disposable root
         env:
           EXTENSION: ${{ matrix.extension }}
@@ -94,7 +101,7 @@ jobs:
               printf 'Package: %s\nVersion: 999.0\nArchitecture: all\nStatus: install ok installed\n\n' "$dep"
             done > "$root/usr/lib/opkg/status"
             export IPKG_NO_SCRIPT=1 IPKG_INSTROOT="$root" TMPDIR="$root/tmp"
-            manager=("$host/fakeroot" "$host/opkg" -f "$lab/opkg.conf" --offline-root "$root" --force-postinstall --add-dest root:/ --add-arch all:100)
+            manager=(/usr/bin/fakeroot "$host/opkg" -f "$lab/opkg.conf" --offline-root "$root" --force-postinstall --add-dest root:/ --add-arch all:100)
             "${manager[@]}" install "$package"
           else
             test -x "$host/apk"
@@ -108,7 +115,7 @@ jobs:
               "$host/apk" mkpkg --info "name:$dep" --info 'version:999.0-r0' --info 'arch:noarch' --files "$lab/$dep" --output "$lab/$dep.apk"
               fixtures+=("$lab/$dep.apk")
             done
-            manager=("$host/fakeroot" "$host/apk" --root "$root" --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
+            manager=(/usr/bin/fakeroot "$host/apk" --root "$root" --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
             "${manager[@]}" add --initdb "${fixtures[@]}" "$package"
           fi
           for name in sample send loop; do
@@ -137,10 +144,3 @@ jobs:
           test "$(cat "$root/etc/rr-diagnostics/owner-fixture")" = synthetic
           test ! -e "$root/etc/init.d/rr-diagnostics"
           printf 'Offline manager install/remove passed; synthetic dependencies, scripts disabled, no real device\n'
-      - name: Retain lab package for offline inspection
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: rr-diagnostics-${{ matrix.version }}-${{ matrix.extension }}
-          path: ${{ runner.temp }}/package-artifact/
-          if-no-files-found: error
-          retention-days: 7
