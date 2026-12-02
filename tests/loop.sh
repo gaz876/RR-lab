@@ -28,6 +28,11 @@ n="$(wc -l < "$RR_FIXTURE/calls")"
 case "$(cat "$RR_FIXTURE/mode")" in
   disable) rm "$RR_FIXTURE/enabled"; exit 0;;
   hold) exit 0;;
+  in-flight)
+    touch "$RR_FIXTURE/sending"
+    "$RR_REAL_SLEEP" 2
+    touch "$RR_FIXTURE/send-complete"
+    exit 0;;
   prolonged)
     case "$n" in
       1|2|3|4|5|6) exit 4;;
@@ -117,11 +122,38 @@ if kill -0 "$child" 2>/dev/null; then
 fi
 [ "$(wc -l < "$tmp/calls")" -eq 1 ]
 [ "$(cat "$tmp/delays")" = 60 ]
+# TERM during a bounded synchronous send: no subsequent send or idle wait.
+rm "$tmp/calls" "$tmp/delays" "$tmp/sleeper"
+printf '%s\n' in-flight > "$tmp/mode"
+touch "$tmp/enabled"
+sh "$tmp/loop.sh" &
+loop_pid=$!
+i=0
+while [ ! -e "$tmp/sending" ] && [ "$i" -lt 50 ]; do
+    "$real_sleep" 0.1
+    i=$((i + 1))
+done
+[ -e "$tmp/sending" ]
+[ ! -e "$tmp/send-complete" ]
+kill -TERM "$loop_pid"
+i=0
+while kill -0 "$loop_pid" 2>/dev/null && [ "$i" -lt 60 ]; do
+    "$real_sleep" 0.1
+    i=$((i + 1))
+done
+if kill -0 "$loop_pid" 2>/dev/null; then
+    echo "Loop did not stop after bounded send" >&2; exit 1
+fi
+wait "$loop_pid"
+loop_pid=''
+[ -e "$tmp/send-complete" ]
+[ "$(wc -l < "$tmp/calls")" -eq 1 ]
+[ ! -e "$tmp/delays" ]
 # A new local start must not inherit the previous process's backoff.
-rm "$tmp/calls" "$tmp/delays"
+rm "$tmp/calls"
 printf '%s\n' recover > "$tmp/mode"
 touch "$tmp/enabled"
 sh "$tmp/loop.sh"
 [ "$(cat "$tmp/delays")" = "$(printf '120\n240\n60\n')" ]
 [ ! -e "$tmp/enabled" ]
-printf '%s\n' '7 offline loop lifecycle cases passed'
+printf '%s\n' '8 offline loop lifecycle cases passed'
