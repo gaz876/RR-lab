@@ -1,0 +1,48 @@
+name: Vendor firmware offline compatibility inventory
+on:
+  push:
+    paths:
+      - '.github/workflows/vendor-inventory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Fetch candidate public vendor image and verify published digest
+        run: |
+          set -euo pipefail
+          base='https://firmware.routerich.ru/local_data/releases/25.12.6/targets/mediatek/filogic'
+          name='openwrt-25.12.6-mediatek-filogic-routerich_ax3000-multi-squashfs-sysupgrade.bin'
+          image="$RUNNER_TEMP/vendor.bin"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 --max-filesize 134217728 --output "$image" "$base/$name"
+          printf '%s  %s\n' '1329386aff4d806fcd06f68bf633e8678cc3de904f0c01e80b9e6cf582ef0186' "$image" | sha256sum -c -
+      - name: Read image format and expected package inventory only
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          python3 - <<'PY'
+          import os, pathlib, tarfile
+          image = pathlib.Path(os.environ['RUNNER_TEMP']) / 'vendor.bin'
+          output = image.with_name('rootfs.squashfs')
+          with tarfile.open(image, mode='r:*') as archive:
+              candidates = [m for m in archive.getmembers() if m.isfile() and m.name.rsplit('/',1)[-1] == 'root']
+              if len(candidates) != 1 or candidates[0].size > 134217728:
+                  raise SystemExit('Unexpected image layout; stop without unpacking')
+              root = archive.extractfile(candidates[0]).read()
+              if root[:4] != b'hsqs':
+                  raise SystemExit('Root is not plain SquashFS; stop')
+              output.write_bytes(root)
+          PY
+          unsquashfs -ll "$RUNNER_TEMP/rootfs.squashfs" > "$RUNNER_TEMP/inventory.txt"
+          for entry in bin/ash bin/busybox sbin/procd bin/ubus sbin/ubus usr/bin/curl etc/ssl/certs/ca-certificates.crt bin/apk sbin/apk usr/bin/apk etc/rc.common; do
+            if grep -Eq "squashfs-root/$entry([[:space:]]|$)" "$RUNNER_TEMP/inventory.txt"; then
+              printf 'present: %s\n' "$entry"
+            else
+              printf 'not observed at path: %s\n' "$entry"
+            fi
+          done
+          printf 'Static path inventory only; no firmware execution or installation\n'
