@@ -3,7 +3,18 @@
 set -eu
 cd "$(dirname "$0")/.."
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+loop_pid=''
+real_sleep="$(command -v sleep)"
+export RR_REAL_SLEEP="$real_sleep"
+cleanup() {
+    if [ -n "$loop_pid" ]; then
+        kill -TERM "$loop_pid" 2>/dev/null || :
+        wait "$loop_pid" 2>/dev/null || :
+    fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 mkdir "$tmp/bin"
 export RR_FIXTURE="$tmp"
 export PATH="$tmp/bin:$PATH"
@@ -16,6 +27,19 @@ printf 'send\n' >> "$RR_FIXTURE/calls"
 n="$(wc -l < "$RR_FIXTURE/calls")"
 case "$(cat "$RR_FIXTURE/mode")" in
   disable) rm "$RR_FIXTURE/enabled"; exit 0;;
+  hold) exit 0;;
+  prolonged)
+    case "$n" in
+      1|2|3|4|5|6) exit 4;;
+      7) exit 0;;
+      *) rm "$RR_FIXTURE/enabled"; exit 0;;
+    esac;;
+  auth)
+    case "$n" in
+      1) exit 5;;
+      2) exit 0;;
+      *) rm "$RR_FIXTURE/enabled"; exit 0;;
+    esac;;
   recover)
     case "$n" in
       1|2) exit 4;;
@@ -28,6 +52,10 @@ EOF
 cat > "$tmp/bin/sleep" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$1" >> "$RR_FIXTURE/delays"
+if [ "$(cat "$RR_FIXTURE/mode")" = hold ]; then
+    printf '%s\n' "$" > "$RR_FIXTURE/sleeper"
+    exec "$RR_REAL_SLEEP" 60
+fi
 EOF
 chmod +x "$tmp/bin/sleep"
 sh "$tmp/loop.sh"
@@ -44,4 +72,49 @@ sh "$tmp/loop.sh"
 [ "$(wc -l < "$tmp/calls")" -eq 4 ]
 [ "$(cat "$tmp/delays")" = "$(printf '120\n240\n60\n')" ]
 [ ! -e "$tmp/enabled" ]
-printf '%s\n' '3 offline loop lifecycle cases passed'
+rm "$tmp/calls" "$tmp/delays"
+printf '%s\n' prolonged > "$tmp/mode"
+touch "$tmp/enabled"
+sh "$tmp/loop.sh"
+[ "$(wc -l < "$tmp/calls")" -eq 8 ]
+[ "$(cat "$tmp/delays")" = "$(printf '120\n240\n480\n900\n900\n900\n60\n')" ]
+rm "$tmp/calls" "$tmp/delays"
+printf '%s\n' auth > "$tmp/mode"
+touch "$tmp/enabled"
+sh "$tmp/loop.sh"
+[ "$(wc -l < "$tmp/calls")" -eq 3 ]
+[ "$(cat "$tmp/delays")" = "$(printf '900\n60\n')" ]
+rm "$tmp/calls" "$tmp/delays"
+# Exercise actual shell signal handling while the child is sleeping.
+printf '%s\n' hold > "$tmp/mode"
+touch "$tmp/enabled"
+sh "$tmp/loop.sh" &
+loop_pid=$!
+i=0
+while [ ! -s "$tmp/sleeper" ] && [ "$i" -lt 50 ]; do
+    "$real_sleep" 0.1
+    i=$((i + 1))
+done
+[ -s "$tmp/sleeper" ]
+child="$(cat "$tmp/sleeper")"
+"$real_sleep" 0.1
+kill -TERM "$loop_pid"
+i=0
+while kill -0 "$loop_pid" 2>/dev/null && [ "$i" -lt 50 ]; do
+    "$real_sleep" 0.1
+    i=$((i + 1))
+done
+! kill -0 "$loop_pid" 2>/dev/null
+wait "$loop_pid"
+loop_pid=''
+! kill -0 "$child" 2>/dev/null
+[ "$(wc -l < "$tmp/calls")" -eq 1 ]
+[ "$(cat "$tmp/delays")" = 60 ]
+# A new local start must not inherit the previous process's backoff.
+rm "$tmp/calls" "$tmp/delays"
+printf '%s\n' recover > "$tmp/mode"
+touch "$tmp/enabled"
+sh "$tmp/loop.sh"
+[ "$(cat "$tmp/delays")" = "$(printf '120\n240\n60\n')" ]
+[ ! -e "$tmp/enabled" ]
+printf '%s\n' '7 offline loop lifecycle cases passed'

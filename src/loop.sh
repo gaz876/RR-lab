@@ -7,7 +7,15 @@ export LC_ALL=C
 . /usr/libexec/rr-diagnostics/delay.sh
 delay=60
 sleeper=''
-trap 'if [ -n "$sleeper" ]; then kill "$sleeper" 2>/dev/null || :; fi; exit 0' TERM INT
+stop_loop() {
+    trap '' TERM INT
+    if [ -n "$sleeper" ]; then
+        kill "$sleeper" 2>/dev/null || :
+        wait "$sleeper" 2>/dev/null || :
+    fi
+    exit 0
+}
+trap stop_loop TERM INT
 while [ -f /etc/rr-diagnostics/enabled ]; do
     status=0
     /bin/sh /usr/libexec/rr-diagnostics/send.sh || status="$?"
