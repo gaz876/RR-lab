@@ -1,0 +1,22 @@
+name: Vendor 3.12.4 image checksum
+on:
+  push:
+    paths:
+      - '.github/workflows/vendor-3124-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checksum:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch public image and report checksums only
+        run: |
+          set -euo pipefail
+          image="$RUNNER_TEMP/vendor-3124.bin"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 --max-filesize 134217728 --output "$image" 'https://routerich.ru/firmware-files/3.12.4/USB3.0_routerich_24.10.8_RR3124_ax3000.bin'
+          wc -c "$image"
+          md5sum "$image"
+          sha256sum "$image"
+          printf 'Download consistency only; publisher checksum not yet confirmed. No extraction or execution.\n'
