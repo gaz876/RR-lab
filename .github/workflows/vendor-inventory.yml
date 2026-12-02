@@ -14,10 +14,12 @@ jobs:
       - name: Fetch candidate public vendor image and verify published digest
         run: |
           set -euo pipefail
-          base='https://firmware.routerich.ru/local_data/releases/25.12.6/targets/mediatek/filogic'
-          name='openwrt-25.12.6-mediatek-filogic-routerich_ax3000-multi-squashfs-sysupgrade.bin'
+          url='https://routerich.ru/firmware-files/4.6.4/routerich_25.12.6_RR464_ax3000.bin'
           image="$RUNNER_TEMP/vendor.bin"
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 --max-filesize 134217728 --output "$image" "$base/$name"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 --max-filesize 134217728 --output "$image" "$url"
+          # Compare with the previously observed selector digest. This may be a different build.
+          # On mismatch, report the downloaded digest and stop; never unpack an unmatched image.
+          sha256sum "$image"
           printf '%s  %s\n' '1329386aff4d806fcd06f68bf633e8678cc3de904f0c01e80b9e6cf582ef0186' "$image" | sha256sum -c -
       - name: Read image format and expected package inventory only
         run: |
