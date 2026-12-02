@@ -13,4 +13,4 @@ The installer must not request or embed production credentials. No automatic ena
 
 Acceptance on both target firmware families: verify the actual package manager and vendor feed, account/group provisioning, path ownership and permissions, procd user/group and stop behavior, installed curl TLS backend and trust store, clock validity, memory/CPU usage, WAN-loss recovery, independence from Podkop and official remote management. Test package install and uninstall in isolation. No production package release until these checks are complete.
 
-The public lab contains synthetic fixtures only. Filesystem modes above are a provisioning contract, not yet an implemented installer or verified device state.
+The public lab contains synthetic fixtures only. The candidate init script checks directory/file ownership and exact modes before startup and explicitly selects the dedicated group. Actual provisioning, firmware support for stat and procd group selection, and device state remain unverified.
