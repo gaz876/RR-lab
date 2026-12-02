@@ -11,16 +11,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
-      - name: Fetch candidate public vendor image and verify published digest
+      - name: Fetch public vendor image and compare supplied checksums
         run: |
           set -euo pipefail
           url='https://routerich.ru/firmware-files/4.6.4/routerich_25.12.6_RR464_ax3000.bin'
           image="$RUNNER_TEMP/vendor.bin"
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 --max-filesize 134217728 --output "$image" "$url"
-          # Compare with the previously observed selector digest. This may be a different build.
-          # On mismatch, report the downloaded digest and stop; never unpack an unmatched image.
+          # MD5 supplied by owner, publication not independently confirmed.
+          # SHA-256 observed on previous download, not a publisher signature.
+          # These are consistency checks for offline inventory, not installation authorization.
+          md5sum "$image"
           sha256sum "$image"
-          printf '%s  %s\n' '1329386aff4d806fcd06f68bf633e8678cc3de904f0c01e80b9e6cf582ef0186' "$image" | sha256sum -c -
+          printf '%s  %s\n' '89e663900ac08209798f811e2ade3e5f' "$image" | md5sum -c -
+          printf '%s  %s\n' '5c448d162617e941ac528b19682d5acb565810d9e536bca9bdeaa34cb924536e' "$image" | sha256sum -c -
       - name: Read image format and expected package inventory only
         run: |
           set -euo pipefail
