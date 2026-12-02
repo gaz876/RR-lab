@@ -73,6 +73,70 @@ jobs:
           (cd "$RUNNER_TEMP/package-artifact" && sha256sum * > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/package-artifact/SOURCE_COMMIT"
           printf 'Laboratory package built; no deployment or release\n'
+      - name: Test package installation and removal in disposable root
+        env:
+          EXTENSION: ${{ matrix.extension }}
+        run: |
+          set -euo pipefail
+          host="$RUNNER_TEMP/sdk/staging_dir/host/bin"
+          lab="$(mktemp -d "$RUNNER_TEMP/rr-package-test.XXXXXXXX")"
+          trap 'rm -rf "$lab"' EXIT
+          root="$lab/root"
+          mkdir -p "$root" "$root/tmp"
+          package="$(find "$RUNNER_TEMP/package-artifact" -maxdepth 1 -type f -name "*.$EXTENSION")"
+          test -f "$package"
+          if [ "$EXTENSION" = ipk ]; then
+            test -x "$host/opkg"
+            mkdir -p "$root/usr/lib/opkg" "$root/etc"
+            : > "$lab/opkg.conf"
+            # Dependency metadata fixtures only; no real dependency installation.
+            for dep in libc curl ca-bundle; do
+              printf 'Package: %s\nVersion: 999.0\nArchitecture: all\nStatus: install ok installed\n\n' "$dep"
+            done > "$root/usr/lib/opkg/status"
+            export IPKG_NO_SCRIPT=1 IPKG_INSTROOT="$root" TMPDIR="$root/tmp"
+            manager=("$host/fakeroot" "$host/opkg" -f "$lab/opkg.conf" --offline-root "$root" --force-postinstall --add-dest root:/ --add-arch all:100)
+            "${manager[@]}" install "$package"
+          else
+            test -x "$host/apk"
+            mkdir -p "$root/etc/apk"
+            : > "$root/etc/apk/repositories"
+            fixtures=()
+            # Unsigned synthetic dependency packages, confined to this lab root.
+            for dep in libc curl ca-bundle; do
+              mkdir -p "$lab/$dep/usr/share/lab-fixtures"
+              printf '%s\n' "$dep" > "$lab/$dep/usr/share/lab-fixtures/$dep"
+              "$host/apk" mkpkg --info "name:$dep" --info 'version:999.0-r0' --info 'arch:noarch' --files "$lab/$dep" --output "$lab/$dep.apk"
+              fixtures+=("$lab/$dep.apk")
+            done
+            manager=("$host/fakeroot" "$host/apk" --root "$root" --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
+            "${manager[@]}" add --initdb "${fixtures[@]}" "$package"
+          fi
+          for name in sample send loop; do
+            target="$root/usr/libexec/rr-diagnostics/$name.sh"
+            test "$(stat -c '%a' "$target")" = 755
+            cmp "$GITHUB_WORKSPACE/src/$name.sh" "$target"
+          done
+          target="$root/usr/libexec/rr-diagnostics/delay.sh"
+          test "$(stat -c '%a' "$target")" = 644
+          cmp "$GITHUB_WORKSPACE/src/delay.sh" "$target"
+          target="$root/usr/share/rr-diagnostics/rr-diagnostics.init"
+          test "$(stat -c '%a' "$target")" = 644
+          cmp "$GITHUB_WORKSPACE/openwrt/rr-diagnostics.init" "$target"
+          test ! -e "$root/etc/rr-diagnostics"
+          test ! -e "$root/etc/init.d/rr-diagnostics"
+          test -z "$(find "$root/etc" -name '*rr-diagnostics*' -print)"
+          # Leave an owner-file fixture and verify package removal does not touch it.
+          mkdir "$root/etc/rr-diagnostics"
+          printf '%s\n' synthetic > "$root/etc/rr-diagnostics/owner-fixture"
+          if [ "$EXTENSION" = ipk ]; then
+            "${manager[@]}" remove rr-diagnostics
+          else
+            "${manager[@]}" del rr-diagnostics
+          fi
+          test -z "$(find "$root/usr/libexec/rr-diagnostics" "$root/usr/share/rr-diagnostics" -type f -print 2>/dev/null || true)"
+          test "$(cat "$root/etc/rr-diagnostics/owner-fixture")" = synthetic
+          test ! -e "$root/etc/init.d/rr-diagnostics"
+          printf 'Offline manager install/remove passed; synthetic dependencies, scripts disabled, no real device\n'
       - name: Retain lab package for offline inspection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
