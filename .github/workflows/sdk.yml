@@ -115,7 +115,8 @@ jobs:
               "$host/apk" mkpkg --info "name:$dep" --info 'version:999.0-r0' --info 'arch:noarch' --files "$lab/$dep" --output "$lab/$dep.apk"
               fixtures+=("$lab/$dep.apk")
             done
-            manager=(/usr/bin/fakeroot "$host/apk" --root "$root" --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
+            # APK v3 supports unprivileged database creation in a disposable root.
+            manager=("$host/apk" --root "$root" --usermode --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
             "${manager[@]}" add --initdb "${fixtures[@]}" "$package"
           fi
           for name in sample send loop; do
