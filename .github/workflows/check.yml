@@ -20,6 +20,8 @@ jobs:
           persist-credentials: false
       - run: sh -n src/sample.sh && sh -n tests/sample.sh && sh -n src/send.sh && sh -n tests/send.sh && sh -n src/delay.sh && sh -n src/loop.sh && sh -n openwrt/rr-diagnostics.init && sh -n tests/delay.sh && sh -n tests/loop.sh && sh -n tests/package.sh && sh -n tests/init.sh
       - run: sh tests/sample.sh && sh tests/send.sh && sh tests/delay.sh && sh tests/loop.sh && sh tests/package.sh && sh tests/init.sh
+      - name: Real curl loopback HTTPS
+        run: python3 tests/tls.py
       - name: BusyBox compatibility
         run: |
           sudo apt-get update -qq
