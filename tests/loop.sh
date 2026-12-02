@@ -53,7 +53,7 @@ cat > "$tmp/bin/sleep" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$1" >> "$RR_FIXTURE/delays"
 if [ "$(cat "$RR_FIXTURE/mode")" = hold ]; then
-    printf '%s\n' "$" > "$RR_FIXTURE/sleeper"
+    printf '%s\n' "$$" > "$RR_FIXTURE/sleeper"
     exec "$RR_REAL_SLEEP" 60
 fi
 EOF
@@ -97,6 +97,9 @@ while [ ! -s "$tmp/sleeper" ] && [ "$i" -lt 50 ]; do
 done
 [ -s "$tmp/sleeper" ]
 child="$(cat "$tmp/sleeper")"
+case "$child" in ''|*[!0-9]*) echo "Invalid child PID" >&2; exit 1;; esac
+[ "$child" -gt 1 ]
+kill -0 "$child" 2>/dev/null
 "$real_sleep" 0.1
 kill -TERM "$loop_pid"
 i=0
@@ -104,10 +107,14 @@ while kill -0 "$loop_pid" 2>/dev/null && [ "$i" -lt 50 ]; do
     "$real_sleep" 0.1
     i=$((i + 1))
 done
-! kill -0 "$loop_pid" 2>/dev/null
+if kill -0 "$loop_pid" 2>/dev/null; then
+    echo "Loop did not stop" >&2; exit 1
+fi
 wait "$loop_pid"
 loop_pid=''
-! kill -0 "$child" 2>/dev/null
+if kill -0 "$child" 2>/dev/null; then
+    echo "Sleeping child survived stop" >&2; exit 1
+fi
 [ "$(wc -l < "$tmp/calls")" -eq 1 ]
 [ "$(cat "$tmp/delays")" = 60 ]
 # A new local start must not inherit the previous process's backoff.
