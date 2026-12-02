@@ -1,0 +1,28 @@
+name: Offline sampler tests
+on:
+  push:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sh -n src/sample.sh && sh -n tests/sample.sh
+      - run: sh tests/sample.sh
+      - name: BusyBox compatibility
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends busybox
+          t="$(mktemp -d)"
+          trap 'rm -rf "$t"' EXIT
+          for a in sh awk sed mktemp rm dirname; do ln -s "$(command -v busybox)" "$t/$a"; done
+          PATH="$t:$PATH" busybox sh tests/sample.sh
