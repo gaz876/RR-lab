@@ -34,11 +34,11 @@ for pair in '200 0' '401 5' '403 5' '429 6' '302 7' '503 7'; do
   printf '%s\n' "$1" > "$tmp/status"
   expect "$2"
 done
-! grep -Fq "$token" "$tmp/args"
+if grep -Fq "$token" "$tmp/args"; then exit 1; fi
 grep -Fxq "header = \"Authorization: Bearer $token\"" "$tmp/stdin"
 grep -Fxq '=https' "$tmp/args"
 grep -Fxq '12' "$tmp/args"
-! grep -Fxq -- '--location' "$tmp/args"
+if grep -Fxq -- '--location' "$tmp/args"; then exit 1; fi
 printf '%s\n' fail > "$tmp/transport"
 expect 4
 rm "$tmp/args"
