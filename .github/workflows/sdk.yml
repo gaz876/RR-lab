@@ -116,8 +116,8 @@ jobs:
               fixtures+=("$lab/$dep.apk")
             done
             # APK v3 supports unprivileged database creation in a disposable root.
-            manager=("$host/apk" --root "$root" --usermode --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
-            "${manager[@]}" add --initdb "${fixtures[@]}" "$package"
+            manager=("$host/apk" --root "$root" --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
+            "${manager[@]}" add --usermode --initdb "${fixtures[@]}" "$package"
           fi
           for name in sample send loop; do
             target="$root/usr/libexec/rr-diagnostics/$name.sh"
