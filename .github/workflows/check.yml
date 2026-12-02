@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/**'
       - 'tests/**'
+      - 'openwrt/**'
       - '.github/workflows/check.yml'
   workflow_dispatch:
 permissions:
@@ -16,8 +17,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: sh -n src/sample.sh && sh -n tests/sample.sh && sh -n src/send.sh && sh -n tests/send.sh
-      - run: sh tests/sample.sh && sh tests/send.sh
+      - run: sh -n src/sample.sh && sh -n tests/sample.sh && sh -n src/send.sh && sh -n tests/send.sh && sh -n src/delay.sh && sh -n src/loop.sh && sh -n openwrt/rr-diagnostics.init && sh -n tests/delay.sh
+      - run: sh tests/sample.sh && sh tests/send.sh && sh tests/delay.sh
       - name: BusyBox compatibility
         run: |
           sudo apt-get update -qq
@@ -27,3 +28,4 @@ jobs:
           for a in sh awk sed mktemp rm dirname; do ln -s "$(command -v busybox)" "$t/$a"; done
           PATH="$t:$PATH" busybox sh tests/sample.sh
           PATH="$t:$PATH" busybox sh tests/send.sh
+          PATH="$t:$PATH" busybox sh tests/delay.sh
