@@ -1,0 +1,3 @@
+# Local snapshot v2 candidate
+
+The isolated collector combines the existing metric and inventory scripts with the procd service collector. Requires ucode/fs and timeout. Bounded execution, temporary private files, exact allowlisted JSON schema and 2048-byte output cap. Failure in mandatory metrics aborts; optional failure yields null, not a fabricated healthy status. No secrets, raw replies, device ID, time, network transport or installation. Tests use actual ucode versions pinned to the two upstream OpenWrt releases, not Routerich firmware. The shell wrapper needs a separate real collection/runtime test before installation. Existing v1 sender, package and scheduler are unchanged.
