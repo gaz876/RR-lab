@@ -1,0 +1,25 @@
+# Development checkpoint — 2026-12-08
+
+Source HEAD before this documentation-only checkpoint: `53c549445ac20d5a08afb485af9d87926da4e19c`. Recheck current HEAD and actual CI job results at every continuation.
+
+## Confirmed builds and tests
+
+- [SDK v2 build 48081990905](https://github.com/gaz876/RR-lab/actions/runs/48081990905), source e4dba103a6e448c7c5f6d2b13309c7e41170e4eb: both APK (25.12.6, job 147532255603) and IPK (24.10.8, job 147532256100) passed compilation and disposable-root install/remove checks with synthetic dependencies. Version 0.1.0-1; seven files; no automatic service activation.
+- [APK artifact](https://github.com/gaz876/RR-lab/actions/runs/48081990905/artifacts/16177667770) and [IPK artifact](https://github.com/gaz876/RR-lab/actions/runs/48081990905/artifacts/16179069522) exist and were not expired when checked; expire 2026-12-15. Artifacts include source commit and checksums. Not vendor-certified or approved for real installation.
+- [Parser/collector/TLS/package staging 48081991143](https://github.com/gaz876/RR-lab/actions/runs/48081991143) passed both upstream versions.
+- v1 APK passed job 147523116029; v1 IPK previously passed job 147500584724. Subsequent v1 IPK download attempt failed on transport (147523115461), not compilation. Pinned checksum and bounded resume remain mandatory.
+
+## Latest source versus built binary
+
+53c5494 adds isolated v2 loop, backoff policy and non-root procd template under lab/snapshot. These are NOT included in the already-built seven-file 0.1.0-1 package. Successful send is followed by 60-second wait, not exact fixed-rate sampling. Temporary failures back off 120/240/480/900 s; config/auth failures 900 s. v1 enable marker blocks v2 startup, but this is not a general interprocess lock. Explicit owner provisioning and stopping v1 are required.
+
+Lifecycle CI [48087231285](https://github.com/gaz876/RR-lab/actions/runs/48087231285) had a cancelled attempt and is now rerunning; latest observed 25.12.6 job 147563489045 passed, 24.10.8 job 147563486774 still running during interpreter build. Check live results, do not treat as complete.
+
+## Next steps
+
+1. Confirm lifecycle CI on both versions; inspect failures before changing code.
+2. Integrate tested lifecycle into a new package revision, including only a non-active init template; extend staging and disposable-root checks, rebuild once needed.
+3. Validate actual device dependencies, non-root privileges, stopping, resource use and network independence before activation.
+4. Add narrowly scoped read-only DNS and connectivity diagnostics; service running state is not proof of working VPN. No changes to routing or firewall during diagnostics.
+
+Public repository contains generic lab code only. No credentials, real diagnostic samples, installation on a router or production deployment. Preserve existing source and artifacts; avoid needless rebuilds. Documentation-only checkpoint does not change workflows.

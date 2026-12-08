@@ -11,3 +11,7 @@ Outbound aggregate telemetry only. No remote commands, configuration updates, pa
 - CI exercises delay policy, prolonged transport failure, recovery, authorization failure, local restart and TERM during sleep on Linux and BusyBox. The loop reaps its sleeping child before exiting. Init parameter tests use a mocked supervisor. A separate synthetic bounded-send test checks TERM during an in-flight send and prevents a subsequent send or delay. Actual procd supervision, real HTTPS transfer shutdown, and TLS on a router remain unverified.
 
 - The loopback HTTPS integration test uses real host curl and a temporary certificate, synthetic credentials, no external traffic, and verifies trust, hostname, redirects, authorization, rate limiting and the transfer timeout. This does not establish vendor curl/procd compatibility or production Worker readiness.
+
+## V2 checkpoint (2026-12-08)
+
+Separate v2 lifecycle candidate 53c5494 uses non-root procd template and bounded backoff. Its latest CI is not fully confirmed and it is not included in 0.1.0-1. See [development checkpoint](development-log.md). No runtime activation.
