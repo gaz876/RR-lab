@@ -1,0 +1,159 @@
+name: OpenWrt SDK v2 package builds
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sdk-v2-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '24.10.8'
+            gcc: '13.3.0'
+            sha256: d9fd074f281823a3023e8f6a73aaac598018c898ec9ac4d1c507b596930d7482
+            extension: ipk
+          - version: '25.12.6'
+            gcc: '14.3.0'
+            sha256: 1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+            extension: apk
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install host prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zlib1g-dev file wget zstd fakeroot
+      - name: Fetch and verify pinned upstream SDK
+        env:
+          VERSION: ${{ matrix.version }}
+          GCC_VERSION: ${{ matrix.gcc }}
+          SDK_SHA: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          file="openwrt-sdk-$VERSION-mediatek-filogic_gcc-${GCC_VERSION}_musl.Linux-x86_64.tar.zst"
+          # Resume the same pinned object after timeouts; never trust a partial archive.
+          url="https://downloads.openwrt.org/releases/$VERSION/targets/mediatek/filogic/$file"
+          archive="$RUNNER_TEMP/sdk.tar.zst"
+          verified=0
+          for attempt in 1 2 3; do
+            rc=0
+            curl --fail --silent --show-error --location --http1.1 --proto '=https' --proto-redir '=https' \
+              --connect-timeout 30 --max-time 600 --continue-at - --output "$archive" "$url" || rc=$?
+            if [ -f "$archive" ] && printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c --status -; then
+              verified=1
+              break
+            fi
+            # A server refusing a Range request or a completed corrupt download
+            # cannot be safely resumed. Start over on the next bounded attempt.
+            if [ "$rc" -eq 0 ] || [ "$rc" -eq 33 ] || [ "$rc" -eq 36 ]; then
+              rm -f "$archive"
+            fi
+            [ "$attempt" -eq 3 ] || sleep 5
+          done
+          test "$verified" -eq 1
+          printf '%s  %s\n' "$SDK_SHA" "$RUNNER_TEMP/sdk.tar.zst" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$RUNNER_TEMP/sdk.tar.zst" -C "$RUNNER_TEMP/sdk" --strip-components=1
+      - name: Build only laboratory diagnostic package
+        env:
+          EXTENSION: ${{ matrix.extension }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/sdk"
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          mkdir package/rr-diagnostics-v2
+          cp "$GITHUB_WORKSPACE/lab/snapshot/package/Makefile" package/rr-diagnostics-v2/Makefile
+          cp -r "$GITHUB_WORKSPACE/src" "$GITHUB_WORKSPACE/lab" package/rr-diagnostics-v2/
+          printf '\nCONFIG_PACKAGE_rr-diagnostics-v2=m\n' >> .config
+          make defconfig
+          grep -q '^CONFIG_PACKAGE_rr-diagnostics-v2=m$' .config
+          make -j2 package/rr-diagnostics-v2/compile V=s
+          mapfile -t output < <(find bin -type f -name "rr-diagnostics-v2*.$EXTENSION")
+          test "${#output[@]}" -eq 1
+          test -s "${output[0]}"
+          sha256sum "${output[0]}"
+          ls -l "${output[0]}"
+          mkdir -p "$RUNNER_TEMP/package-artifact"
+          cp "${output[0]}" "$RUNNER_TEMP/package-artifact/"
+          (cd "$RUNNER_TEMP/package-artifact" && sha256sum * > SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/package-artifact/SOURCE_COMMIT"
+          printf 'Laboratory package built; no deployment or release\n'
+      - name: Retain lab package for offline inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rr-diagnostics-v2-${{ matrix.version }}-${{ matrix.extension }}
+          path: ${{ runner.temp }}/package-artifact/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Test package installation and removal in disposable root
+        env:
+          EXTENSION: ${{ matrix.extension }}
+        run: |
+          set -euo pipefail
+          host="$RUNNER_TEMP/sdk/staging_dir/host/bin"
+          lab="$(mktemp -d "$RUNNER_TEMP/rr-package-test.XXXXXXXX")"
+          trap 'rm -rf "$lab"' EXIT
+          root="$lab/root"
+          mkdir -p "$root" "$root/tmp"
+          package="$(find "$RUNNER_TEMP/package-artifact" -maxdepth 1 -type f -name "*.$EXTENSION")"
+          test -f "$package"
+          if [ "$EXTENSION" = ipk ]; then
+            test -x "$host/opkg"
+            mkdir -p "$root/usr/lib/opkg" "$root/etc"
+            : > "$lab/opkg.conf"
+            # Dependency metadata fixtures only; no real dependency installation.
+            for dep in libc curl ca-bundle ucode ucode-mod-fs ubus; do
+              printf 'Package: %s\nVersion: 999.0\nArchitecture: all\nStatus: install ok installed\n\n' "$dep"
+            done > "$root/usr/lib/opkg/status"
+            export IPKG_NO_SCRIPT=1 IPKG_INSTROOT="$root" TMPDIR="$root/tmp"
+            manager=(/usr/bin/fakeroot "$host/opkg" -f "$lab/opkg.conf" --offline-root "$root" --force-postinstall --add-dest root:/ --add-arch all:100)
+            "${manager[@]}" install "$package"
+          else
+            test -x "$host/apk"
+            mkdir -p "$root/etc/apk"
+            : > "$root/etc/apk/repositories"
+            fixtures=()
+            # Unsigned synthetic dependency packages, confined to this lab root.
+            for dep in libc curl ca-bundle ucode ucode-mod-fs ubus; do
+              mkdir -p "$lab/$dep/usr/share/lab-fixtures"
+              printf '%s\n' "$dep" > "$lab/$dep/usr/share/lab-fixtures/$dep"
+              "$host/apk" mkpkg --info "name:$dep" --info 'version:999.0-r0' --info 'arch:noarch' --files "$lab/$dep" --output "$lab/$dep.apk"
+              fixtures+=("$lab/$dep.apk")
+            done
+            # APK v3 supports unprivileged database creation in a disposable root.
+            manager=("$host/apk" --root "$root" --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
+            "${manager[@]}" add --usermode --initdb "${fixtures[@]}" "$package"
+          fi
+          base="$root/usr/libexec/rr-diagnostics-v2"
+          for path in src/sample.sh src/inventory.sh lab/services/collect.sh lab/snapshot/collect.sh lab/snapshot/send.sh; do
+            test "$(stat -c '%a' "$base/$path")" = 755
+            cmp "$GITHUB_WORKSPACE/$path" "$base/$path"
+          done
+          for path in lab/services/status.uc lab/snapshot/encode.uc; do
+            test "$(stat -c '%a' "$base/$path")" = 644
+            cmp "$GITHUB_WORKSPACE/$path" "$base/$path"
+          done
+          test "$(find "$base" -type f | wc -l)" -eq 7
+          test ! -e "$root/usr/libexec/rr-diagnostics"
+          test ! -e "$root/etc/rr-diagnostics"
+          test -z "$(find "$root/etc" -name '*rr-diagnostics*' -print)"
+          # Leave an owner-file fixture and verify package removal does not touch it.
+          mkdir "$root/etc/rr-diagnostics"
+          printf '%s\n' synthetic > "$root/etc/rr-diagnostics/owner-fixture"
+          if [ "$EXTENSION" = ipk ]; then
+            "${manager[@]}" remove rr-diagnostics-v2
+          else
+            "${manager[@]}" del rr-diagnostics-v2
+          fi
+          test -z "$(find "$root/usr/libexec/rr-diagnostics-v2" -type f -print 2>/dev/null || true)"
+          test "$(cat "$root/etc/rr-diagnostics/owner-fixture")" = synthetic
+          test ! -e "$root/etc/init.d/rr-diagnostics"
+          printf 'Offline manager install/remove passed; synthetic dependencies, scripts disabled, no real device\n'
