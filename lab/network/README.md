@@ -10,3 +10,7 @@ References:
 - https://tailscale.com/docs/reference/ping-types
 - https://lxr.openwrt.org/source/ucode/lib/resolv.c
 - https://lists.busybox.net/pipermail/busybox/2019-January/087013.html
+
+## Separate active probe candidate
+
+Explicit local `sh lab/network/probe.sh --probe` is required. Do not execute on real devices without owner consent; fixed example.com A query through the router's configured resolver and independent HTTPS HEAD with normal certificate and hostname verification. No arbitrary targets, credentials, proxy, redirects, raw addresses, HTTP body or auto scheduling. A-only result does not establish IPv6 DNS or client DNS, and successful HTTPS demonstrates router-origin reachability of one target, not general Internet or VPN routing. Failure/unknown can be endpoint-specific, or missing resolv/curl/timeout, or permission/cert issues. No state integration into snapshot or package yet. Pinned resolv sources support timeout/retries/type/nameserver and documented per-domain record/rcode result. Tests patch temporary copies to loopback UDP and TLS, no real external traffic. Real DNS module/package and certificate store on vendor firmware unverified.
