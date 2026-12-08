@@ -41,6 +41,7 @@ jobs:
           sh -n lab/services/collect.sh
           sh -n lab/snapshot/collect.sh
           sh -n lab/snapshot/send.sh
+          sh lab/snapshot/package.test.sh
           mkdir "$RUNNER_TEMP/ucode-bin"
           cat >"$RUNNER_TEMP/ucode-bin/ucode" <<EOF
           #!/bin/sh
