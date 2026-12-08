@@ -82,6 +82,8 @@ jobs:
           mapfile -t output < <(find bin -type f -name "rr-diagnostics-v2*.$EXTENSION")
           test "${#output[@]}" -eq 1
           test -s "${output[0]}"
+          grep -qx 'PKG_VERSION:=0.1.0' package/rr-diagnostics-v2/Makefile
+          grep -qx 'PKG_RELEASE:=2' package/rr-diagnostics-v2/Makefile
           sha256sum "${output[0]}"
           ls -l "${output[0]}"
           mkdir -p "$RUNNER_TEMP/package-artifact"
@@ -89,13 +91,6 @@ jobs:
           (cd "$RUNNER_TEMP/package-artifact" && sha256sum * > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/package-artifact/SOURCE_COMMIT"
           printf 'Laboratory package built; no deployment or release\n'
-      - name: Retain lab package for offline inspection
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: rr-diagnostics-v2-${{ matrix.version }}-${{ matrix.extension }}
-          path: ${{ runner.temp }}/package-artifact/
-          if-no-files-found: error
-          retention-days: 7
       - name: Test package installation and removal in disposable root
         env:
           EXTENSION: ${{ matrix.extension }}
@@ -136,15 +131,20 @@ jobs:
             "${manager[@]}" add --usermode --initdb "${fixtures[@]}" "$package"
           fi
           base="$root/usr/libexec/rr-diagnostics-v2"
-          for path in src/sample.sh src/inventory.sh lab/services/collect.sh lab/snapshot/collect.sh lab/snapshot/send.sh; do
+          for path in src/sample.sh src/inventory.sh lab/services/collect.sh lab/snapshot/collect.sh lab/snapshot/send.sh lab/snapshot/loop.sh; do
             test "$(stat -c '%a' "$base/$path")" = 755
             cmp "$GITHUB_WORKSPACE/$path" "$base/$path"
           done
-          for path in lab/services/status.uc lab/snapshot/encode.uc; do
+          for path in lab/services/status.uc lab/snapshot/encode.uc lab/snapshot/delay.sh lab/snapshot/rr-diagnostics-v2.init; do
             test "$(stat -c '%a' "$base/$path")" = 644
             cmp "$GITHUB_WORKSPACE/$path" "$base/$path"
           done
-          test "$(find "$base" -type f | wc -l)" -eq 7
+          test "$(find "$base" -type f | wc -l)" -eq 10
+          sh -n "$base/lab/snapshot/loop.sh"
+          sh -n "$base/lab/snapshot/delay.sh"
+          sh -n "$base/lab/snapshot/rr-diagnostics-v2.init"
+          test ! -x "$base/lab/snapshot/rr-diagnostics-v2.init"
+          test -z "$(find "$base" -type l -print)"
           test ! -e "$root/usr/libexec/rr-diagnostics"
           test ! -e "$root/etc/rr-diagnostics"
           test -z "$(find "$root/etc" -name '*rr-diagnostics*' -print)"
@@ -159,4 +159,12 @@ jobs:
           test -z "$(find "$root/usr/libexec/rr-diagnostics-v2" -type f -print 2>/dev/null || true)"
           test "$(cat "$root/etc/rr-diagnostics/owner-fixture")" = synthetic
           test ! -e "$root/etc/init.d/rr-diagnostics"
+          test ! -e "$root/etc/init.d/rr-diagnostics-v2"
           printf 'Offline manager install/remove passed; synthetic dependencies, scripts disabled, no real device\n'
+      - name: Retain verified lab package for offline inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rr-diagnostics-v2-0.1.0-2-${{ matrix.version }}-${{ matrix.extension }}
+          path: ${{ runner.temp }}/package-artifact/
+          if-no-files-found: error
+          retention-days: 7

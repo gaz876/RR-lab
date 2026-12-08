@@ -22,3 +22,5 @@ Both v2 0.1.0-1 SDK packages passed build and disposable-root installation/remov
 ## v2 revision 0.1.0-2 staging candidate
 
 The loop, pure delay policy and non-executable procd template are included in the exact recipe after lifecycle run 48092745639 passed both pinned interpreters. Ten files, all under /usr/libexec/rr-diagnostics-v2; the template is lab/snapshot/rr-diagnostics-v2.init (0644), never installed in /etc/init.d. No hooks, user creation, credentials or activation markers. Old 0.1.0-1 binaries do not include these files. Stage/parser CI before updating SDK installation assertions and rebuilding. Do not install on actual hardware; timeout, non-root privileges, procd behavior and dependencies still require vendor acceptance.
+
+Staging/parser run 48097627660 passed on both upstream families. SDK workflow now checks all ten installed paths and modes, shell syntax and no active init/config; verifies removal leaves owner fixture intact; uploads only after successful disposable-root install/remove. Pinned upstream SDK hashes and synthetic dependency policy unchanged. New revision SDK run pending; no installation on a real device.

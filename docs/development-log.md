@@ -31,3 +31,7 @@ Run 48087231285 attempt 2: 25.12.6 PASS; 24.10.8 cancelled at the eight-minute j
 ## Lifecycle package staging candidate — 2026-12-08
 
 Run 48092745639: both 24.10.8 and 25.12.6 PASS. Integrate already-tested loop.sh, delay.sh and non-executable procd template into v2 0.1.0-2 recipe; exactly ten files under the isolated package root. Extend staging mode, content, syntax and no-activation assertions. New parser/staging run pending. SDK workflow remains unchanged for this commit and must be updated for ten files before a deliberate rebuild. Old artifacts remain 0.1.0-1 only. No deployment, no device changes.
+
+## SDK v2 0.1.0-2 candidate
+
+Parser/staging run 48097627660 PASS both (24.10.8 job 147587950711, 25.12.6 job 147587951250). Updated SDK workflow to check all ten files, inactive template permissions and owner-file preservation, with artifacts retained only after successful disposable-root install/remove. Deliberate new APK/IPK build once. Await actual CI results before claiming binaries available. Previous 0.1.0-1 artifacts remain unchanged. No deployment.
