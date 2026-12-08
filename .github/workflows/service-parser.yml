@@ -1,0 +1,47 @@
+name: Offline ucode service parser
+on:
+  push:
+    paths:
+      - 'lab/services/**'
+      - '.github/workflows/service-parser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - openwrt: '24.10.8'
+            ref: '3f64c8089bf3ea4847c96b91df09fbfcaec19e1d'
+          - openwrt: '25.12.6'
+            ref: '85922056ef7abeace3cca3ab28bc1ac2d88e31b1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ucode-lang/ucode
+          ref: ${{ matrix.ref }}
+          path: upstream-ucode
+          persist-credentials: false
+      - name: Build pinned upstream interpreter (no device SDK)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake libjson-c-dev
+          cmake -S upstream-ucode -B "$RUNNER_TEMP/ucode-build" -DFS_SUPPORT=ON -DUBUS_SUPPORT=OFF -DUCI_SUPPORT=OFF -DULOOP_SUPPORT=OFF -DDEBUG_SUPPORT=OFF -DRESOLV_SUPPORT=OFF -DRTNL_SUPPORT=OFF -DNL80211_SUPPORT=OFF -DLOG_SUPPORT=OFF
+          cmake --build "$RUNNER_TEMP/ucode-build" --target ucode fs_lib -j2
+      - name: Test real interpreter against synthetic replies
+        run: |
+          sh -n lab/services/collect.sh
+          mkdir "$RUNNER_TEMP/ucode-bin"
+          cat >"$RUNNER_TEMP/ucode-bin/ucode" <<EOF
+          #!/bin/sh
+          exec "$RUNNER_TEMP/ucode-build/ucode" -L "$RUNNER_TEMP/ucode-build/*.so" "\$@"
+          EOF
+          chmod 755 "$RUNNER_TEMP/ucode-bin/ucode"
+          RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" node --test lab/services/status.test.mjs
