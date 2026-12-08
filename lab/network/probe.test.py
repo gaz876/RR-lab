@@ -86,9 +86,9 @@ try:
             raw_script=p/"raw-fixture.uc"
             raw_script.write_text("import { query } from 'resolv'; print(query('example.com',{type:['A'],nameserver:['127.0.0.1#"+str(dns.getsockname()[1])+"'],timeout:2000,retries:1,edns_maxsize:0}), '\\n');")
             raw=subprocess.run([UCODE,str(raw_script)],capture_output=True,timeout=5)
-            direct=subprocess.run([UCODE,str(p/"dns.uc"),"--probe"],capture_output=True,timeout=5)
+            direct=subprocess.run([UCODE,str(p/"dns.uc"),"probe"],capture_output=True,timeout=5)
             print("synthetic DNS module",raw.returncode,raw.stdout,raw.stderr,"script",direct.returncode,direct.stdout,direct.stderr,flush=True)
-            assert raw.returncode==0 and direct.returncode==0
+            assert raw.returncode==0 and direct.returncode==0 and direct.stdout.strip()==b"resolved" and not direct.stderr
             run({"v":1,"dns_a":"resolved","https":"http_ok"})
             mode="nxdomain";run({"v":1,"dns_a":"nxdomain","https":"http_ok"})
             mode="timeout";run({"v":1,"dns_a":"timeout","https":"http_ok"})

@@ -2,7 +2,7 @@
 import { query } from 'resolv';
 const host='example.com';
 let state='unknown';
-if(length(ARGV)!=1||ARGV[0]!='--probe') exit(2);
+if(length(ARGV)!=1||ARGV[0]!='probe') exit(2);
 try {
     const reply=query(host,{type:['A'],timeout:2000,retries:1,edns_maxsize:0});
     if(type(reply)=='object'&&length(keys(reply))==1&&type(reply[host])=='object'){

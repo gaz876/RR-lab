@@ -9,7 +9,7 @@ here="$(dirname "$0")"
 dns=unknown
 https=unknown
 if command -v ucode >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
-    if value="$(timeout -s KILL 4 ucode "$here/dns.uc" --probe 2>/dev/null)"; then
+    if value="$(timeout -s KILL 4 ucode "$here/dns.uc" probe 2>/dev/null)"; then
         case "$value" in
             resolved|nxdomain|timeout|server_failure|refused|no_address|unknown) dns="$value";;
         esac
