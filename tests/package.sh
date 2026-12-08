@@ -18,7 +18,7 @@ stage:
 endef
 EOF
 make -s -f packaging/Makefile TOPDIR="$tmp" INCLUDE_DIR="$tmp/include" DESTDIR="$tmp/root" stage
-for name in sample send loop; do
+for name in sample send loop inventory; do
     target="$tmp/root/usr/libexec/rr-diagnostics/$name.sh"
     [ "$(stat -c '%a' "$target")" = 755 ]
     cmp "src/$name.sh" "$target"
@@ -31,7 +31,7 @@ done
 target="$tmp/root/usr/share/rr-diagnostics/rr-diagnostics.init"
 [ "$(stat -c '%a' "$target")" = 644 ]
 cmp openwrt/rr-diagnostics.init "$target"
-[ "$(find "$tmp/root" -type f | wc -l)" -eq 5 ]
+[ "$(find "$tmp/root" -type f | wc -l)" -eq 6 ]
 [ ! -e "$tmp/root/etc" ]
 [ -z "$(find "$tmp/root" -type l -print)" ]
-printf '%s\n' 'Package staging: 5 expected files, modes verified, no credentials or automatic startup'
+printf '%s\n' 'Package staging: 6 expected files, modes verified, no credentials or automatic startup'

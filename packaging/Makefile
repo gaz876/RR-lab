@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rr-diagnostics
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -31,6 +31,7 @@ endef
 # Do not create credentials or enable the service during package installation.
 define Package/rr-diagnostics/install
 	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics
+	$(INSTALL_BIN) ./src/inventory.sh $(1)/usr/libexec/rr-diagnostics/inventory.sh
 	$(INSTALL_BIN) ./src/sample.sh $(1)/usr/libexec/rr-diagnostics/sample.sh
 	$(INSTALL_BIN) ./src/send.sh $(1)/usr/libexec/rr-diagnostics/send.sh
 	$(INSTALL_BIN) ./src/loop.sh $(1)/usr/libexec/rr-diagnostics/loop.sh

@@ -36,3 +36,4 @@ jobs:
           PATH="$t:$PATH" busybox sh tests/delay.sh
           PATH="$t:$PATH" busybox sh tests/loop.sh
           PATH="$t:$PATH" busybox sh tests/init.sh
+          RR_TEST_BUSYBOX=1 node --test tests/inventory-collector.test.mjs

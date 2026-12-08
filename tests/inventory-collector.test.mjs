@@ -6,8 +6,10 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { validateInventory } from '../src/inventory.mjs';
 
+const busybox=process.env.RR_TEST_BUSYBOX==='1' ? spawnSync('/bin/sh',['-c','command -v busybox'],{encoding:'utf8'}).stdout.trim() : null;
+if(process.env.RR_TEST_BUSYBOX==='1') assert.ok(busybox,'BusyBox required for this CI job');
 const script=readFileSync(new URL('../src/inventory.sh',import.meta.url),'utf8');
-function run({apk,opkg,timeout=true,fail=false,oversize=false}={}) {
+function run({apk,opkg,timeout=true,fail=false,oversize=false,hang=false}={}) {
   const d=mkdtempSync(join(tmpdir(),'rr-inventory-test-'));
   try {
     // Replace only the fixed command search path in a temporary test copy.
@@ -17,9 +19,9 @@ function run({apk,opkg,timeout=true,fail=false,oversize=false}={}) {
     for(const name of ['mktemp','rm','wc','awk','cat']) {
       const result=spawnSync('/bin/sh',['-c','command -v '+name],{encoding:'utf8'});
       assert.equal(result.status,0);
-      symlinkSync(result.stdout.trim(),join(d,name));
+      symlinkSync(busybox || result.stdout.trim(),join(d,name));
     }
-    if(timeout) symlinkSync('/usr/bin/timeout',join(d,'timeout'));
+    if(timeout) symlinkSync(busybox || '/usr/bin/timeout',join(d,'timeout'));
     for(const [name,fixture] of Object.entries({apk,opkg})) {
       if(fixture===undefined) continue;
       const data=join(d,name+'.txt');
@@ -27,10 +29,10 @@ function run({apk,opkg,timeout=true,fail=false,oversize=false}={}) {
       const check=name==='apk'
         ? '[ "$*" = "query --fields name,version --installed *" ] || exit 2'
         : '[ "$*" = "list-installed" ] || exit 2';
-      writeFileSync(join(d,name),'#!/bin/sh\n'+check+'\ncat "'+data+'"\nexit '+(fail?1:0)+'\n');
+      writeFileSync(join(d,name),'#!/bin/sh\n'+check+(hang?'\nwhile :; do :; done\n':'')+'\ncat "'+data+'"\nexit '+(fail?1:0)+'\n');
       chmodSync(join(d,name),0o700);
     }
-    const result=spawnSync('/bin/sh',[bin],{encoding:'utf8',timeout:15000});
+    const result=spawnSync(busybox || '/bin/sh',busybox?['sh',bin]:[bin],{encoding:'utf8',timeout:15000});
     assert.equal(result.status,0,result.stderr);
     const value=JSON.parse(result.stdout);
     assert.equal(validateInventory(value),true);
@@ -66,4 +68,8 @@ test('invalid version is unknown and never echoed',()=>{
   assert.deepEqual(x.packages.podkop,{state:'unknown'});
   assert.deepEqual(x.packages.curl,{state:'installed',version:'8.12.0-r1'});
   assert.equal(JSON.stringify(x).includes('SECRET_FIXTURE'),false);
+});
+
+test('unresponsive package manager is bounded and returns unknown',()=>{
+  const start=Date.now();allUnknown(run({apk,hang:true}));assert.ok(Date.now()-start<14000);
 });

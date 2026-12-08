@@ -119,7 +119,7 @@ jobs:
             manager=("$host/apk" --root "$root" --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
             "${manager[@]}" add --usermode --initdb "${fixtures[@]}" "$package"
           fi
-          for name in sample send loop; do
+          for name in sample send loop inventory; do
             target="$root/usr/libexec/rr-diagnostics/$name.sh"
             test "$(stat -c '%a' "$target")" = 755
             cmp "$GITHUB_WORKSPACE/src/$name.sh" "$target"
