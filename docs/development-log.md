@@ -27,3 +27,7 @@ Public repository contains generic lab code only. No credentials, real diagnosti
 ## Lifecycle runner infrastructure follow-up — 2026-12-08
 
 Run 48087231285 attempt 2: 25.12.6 PASS; 24.10.8 cancelled at the eight-minute job limit while apt was still acquiring runner dependencies. No compiler or lifecycle test failure was observed for that job. Log shows repeated regional EC2 mirror stalls and successful archive.ubuntu.com fallback downloads. Adjust only CI: skip apt when dependencies are already present, normalize EC2 mirror entries in the ephemeral runner's apt mirror list to official HTTPS archive, bound fetch retries/timeouts and raise job limit to 15 minutes. Keep both pinned interpreter SHAs, all test steps and security checks unchanged. Fresh CI pending; do not promote the package until both matrix jobs pass. No SDK rebuild or deployment.
+
+## Lifecycle package staging candidate — 2026-12-08
+
+Run 48092745639: both 24.10.8 and 25.12.6 PASS. Integrate already-tested loop.sh, delay.sh and non-executable procd template into v2 0.1.0-2 recipe; exactly ten files under the isolated package root. Extend staging mode, content, syntax and no-activation assertions. New parser/staging run pending. SDK workflow remains unchanged for this commit and must be updated for ten files before a deliberate rebuild. Old artifacts remain 0.1.0-1 only. No deployment, no device changes.

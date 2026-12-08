@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rr-diagnostics-v2
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -15,7 +15,7 @@ define Package/rr-diagnostics-v2
 endef
 
 define Package/rr-diagnostics-v2/description
-  One-shot extended diagnostic client. No automatic startup.
+  Extended diagnostic client and opt-in lifecycle template. No automatic startup.
 endef
 
 define Build/Prepare
@@ -28,7 +28,8 @@ define Build/Compile
 endef
 
 # Preserve lab relative paths so the same reviewed collector can run unchanged.
-# No install hooks, init scripts, credentials, or /etc configuration.
+# No install hooks, active init scripts, credentials, or /etc configuration.
+# The service template is non-executable and remains outside /etc/init.d.
 define Package/rr-diagnostics-v2/install
 	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v2/src
 	$(INSTALL_BIN) ./src/sample.sh $(1)/usr/libexec/rr-diagnostics-v2/src/sample.sh
@@ -40,6 +41,9 @@ define Package/rr-diagnostics-v2/install
 	$(INSTALL_BIN) ./lab/snapshot/collect.sh $(1)/usr/libexec/rr-diagnostics-v2/lab/snapshot/collect.sh
 	$(INSTALL_BIN) ./lab/snapshot/send.sh $(1)/usr/libexec/rr-diagnostics-v2/lab/snapshot/send.sh
 	$(INSTALL_DATA) ./lab/snapshot/encode.uc $(1)/usr/libexec/rr-diagnostics-v2/lab/snapshot/encode.uc
+	$(INSTALL_BIN) ./lab/snapshot/loop.sh $(1)/usr/libexec/rr-diagnostics-v2/lab/snapshot/loop.sh
+	$(INSTALL_DATA) ./lab/snapshot/delay.sh $(1)/usr/libexec/rr-diagnostics-v2/lab/snapshot/delay.sh
+	$(INSTALL_DATA) ./lab/snapshot/rr-diagnostics-v2.init $(1)/usr/libexec/rr-diagnostics-v2/lab/snapshot/rr-diagnostics-v2.init
 endef
 
 $(eval $(call BuildPackage,rr-diagnostics-v2))
