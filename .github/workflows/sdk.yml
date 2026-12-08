@@ -15,7 +15,7 @@ concurrency:
 jobs:
   package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -44,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           file="openwrt-sdk-$VERSION-mediatek-filogic_gcc-${GCC_VERSION}_musl.Linux-x86_64.tar.zst"
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 300 --output "$RUNNER_TEMP/sdk.tar.zst" "https://downloads.openwrt.org/releases/$VERSION/targets/mediatek/filogic/$file"
+          curl --fail --silent --show-error --location --http1.1 --proto '=https' --proto-redir '=https' --connect-timeout 30 --max-time 900 --retry 2 --retry-delay 5 --retry-max-time 1800 --output "$RUNNER_TEMP/sdk.tar.zst" "https://downloads.openwrt.org/releases/$VERSION/targets/mediatek/filogic/$file"
           printf '%s  %s\n' "$SDK_SHA" "$RUNNER_TEMP/sdk.tar.zst" | sha256sum -c -
           mkdir "$RUNNER_TEMP/sdk"
           tar --zstd -xf "$RUNNER_TEMP/sdk.tar.zst" -C "$RUNNER_TEMP/sdk" --strip-components=1
