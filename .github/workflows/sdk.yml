@@ -44,7 +44,26 @@ jobs:
         run: |
           set -euo pipefail
           file="openwrt-sdk-$VERSION-mediatek-filogic_gcc-${GCC_VERSION}_musl.Linux-x86_64.tar.zst"
-          curl --fail --silent --show-error --location --http1.1 --proto '=https' --proto-redir '=https' --connect-timeout 30 --max-time 900 --retry 2 --retry-delay 5 --retry-max-time 1800 --output "$RUNNER_TEMP/sdk.tar.zst" "https://downloads.openwrt.org/releases/$VERSION/targets/mediatek/filogic/$file"
+          # Resume the same pinned object after timeouts; never trust a partial archive.
+          url="https://downloads.openwrt.org/releases/$VERSION/targets/mediatek/filogic/$file"
+          archive="$RUNNER_TEMP/sdk.tar.zst"
+          verified=0
+          for attempt in 1 2 3; do
+            rc=0
+            curl --fail --silent --show-error --location --http1.1 --proto '=https' --proto-redir '=https' \
+              --connect-timeout 30 --max-time 600 --continue-at - --output "$archive" "$url" || rc=$?
+            if [ -f "$archive" ] && printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c --status -; then
+              verified=1
+              break
+            fi
+            # A server refusing a Range request or a completed corrupt download
+            # cannot be safely resumed. Start over on the next bounded attempt.
+            if [ "$rc" -eq 0 ] || [ "$rc" -eq 33 ] || [ "$rc" -eq 36 ]; then
+              rm -f "$archive"
+            fi
+            [ "$attempt" -eq 3 ] || sleep 5
+          done
+          test "$verified" -eq 1
           printf '%s  %s\n' "$SDK_SHA" "$RUNNER_TEMP/sdk.tar.zst" | sha256sum -c -
           mkdir "$RUNNER_TEMP/sdk"
           tar --zstd -xf "$RUNNER_TEMP/sdk.tar.zst" -C "$RUNNER_TEMP/sdk" --strip-components=1

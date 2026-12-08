@@ -10,3 +10,7 @@ References:
 - https://openwrt.org/docs/guide-user/additional-software/apk
 - https://openwrt.org/ru/doc/devel/packages
 - https://github.com/openwrt/openwrt/blob/main/package/base-files/files/lib/functions.sh
+
+## SDK download reliability
+
+Run 48073018970: IPK job 147500584724 passed including install/remove; APK job 147500585174 failed before compilation, downloading 166723584 and 243269632 of 252756332 bytes before separate 900 s timeouts. CI now uses three bounded 600 s resume attempts on the same HTTPS object and checks the pinned SHA-256 before extraction; an ignored range or completed corrupt archive is discarded. No checksum bypass, no alternate unverified SDK. New run pending. Vendor runtime remains unverified.
