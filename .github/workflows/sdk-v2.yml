@@ -1,5 +1,8 @@
 name: OpenWrt SDK v2 package builds
 on:
+  push:
+    paths:
+      - '.github/workflows/sdk-v2.yml'
   workflow_dispatch:
 permissions:
   contents: read
