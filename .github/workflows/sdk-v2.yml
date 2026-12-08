@@ -33,6 +33,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zlib1g-dev file wget zstd fakeroot
+      - name: Restore exact upstream archive cache
+        id: sdk-cache
+        uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7
+        with:
+          path: ${{ runner.temp }}/rr-sdk-cache/sdk.tar.zst
+          key: rr-openwrt-sdk-zst-${{ runner.os }}-${{ matrix.sha256 }}
       - name: Fetch and verify pinned upstream SDK
         env:
           VERSION: ${{ matrix.version }}
@@ -41,29 +47,53 @@ jobs:
         run: |
           set -euo pipefail
           file="openwrt-sdk-$VERSION-mediatek-filogic_gcc-${GCC_VERSION}_musl.Linux-x86_64.tar.zst"
-          # Resume the same pinned object after timeouts; never trust a partial archive.
-          url="https://downloads.openwrt.org/releases/$VERSION/targets/mediatek/filogic/$file"
-          archive="$RUNNER_TEMP/sdk.tar.zst"
+          path="releases/$VERSION/targets/mediatek/filogic/$file"
+          mkdir -p "$RUNNER_TEMP/rr-sdk-cache"
+          archive="$RUNNER_TEMP/rr-sdk-cache/sdk.tar.zst"
           verified=0
-          for attempt in 1 2 3; do
-            rc=0
-            curl --fail --silent --show-error --location --http1.1 --proto '=https' --proto-redir '=https' \
-              --connect-timeout 30 --max-time 600 --continue-at - --output "$archive" "$url" || rc=$?
-            if [ -f "$archive" ] && printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c --status -; then
-              verified=1
-              break
-            fi
-            # A server refusing a Range request or a completed corrupt download
-            # cannot be safely resumed. Start over on the next bounded attempt.
-            if [ "$rc" -eq 0 ] || [ "$rc" -eq 33 ] || [ "$rc" -eq 36 ]; then
-              rm -f "$archive"
-            fi
-            [ "$attempt" -eq 3 ] || sleep 5
-          done
+          if [ -f "$archive" ] && printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c --status -; then
+            verified=1
+          else
+            # A cache miss/corrupt cache never bypasses the checksum.
+            rm -f "$archive"
+            # RWTH Aachen is listed as a tier-1 mirror in upstream's January 2026
+            # mailing list. Actual availability of these SDK objects is not assumed.
+            # Only the already pinned hash authorizes extraction, never the mirror.
+            for origin in https://ftp.halifax.rwth-aachen.de/openwrt https://downloads.openwrt.org https://openwrt.tetaneutral.net/openwrt; do
+              rc=0
+              printf 'Attempt origin: %s\n' "$origin"
+              curl --fail --silent --show-error --location --http1.1 --proto '=https' --proto-redir '=https' \
+                --connect-timeout 20 --max-time 600 --continue-at - --output "$archive" "$origin/$path" || rc=$?
+              if [ -f "$archive" ] && printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c --status -; then
+                verified=1
+                break
+              fi
+              if [ -f "$archive" ]; then
+                printf 'Retained partial bytes: %s\n' "$(stat -c '%s' "$archive")"
+              fi
+              # Completed corrupt, range-refused or invalid-resume object: reset.
+              if [ "$rc" -eq 0 ] || [ "$rc" -eq 33 ] || [ "$rc" -eq 36 ]; then
+                rm -f "$archive"
+              fi
+            done
+          fi
           test "$verified" -eq 1
-          printf '%s  %s\n' "$SDK_SHA" "$RUNNER_TEMP/sdk.tar.zst" | sha256sum -c -
+          printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c -
+      - name: Save verified archive only
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@668228422ae6a00e4ad889ee87cd7109ec5666a7
+        with:
+          path: ${{ runner.temp }}/rr-sdk-cache/sdk.tar.zst
+          key: rr-openwrt-sdk-zst-${{ runner.os }}-${{ matrix.sha256 }}
+      - name: Extract verified archive
+        env:
+          SDK_SHA: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/rr-sdk-cache/sdk.tar.zst"
+          printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c -
           mkdir "$RUNNER_TEMP/sdk"
-          tar --zstd -xf "$RUNNER_TEMP/sdk.tar.zst" -C "$RUNNER_TEMP/sdk" --strip-components=1
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP/sdk" --strip-components=1
       - name: Build only laboratory diagnostic package
         env:
           EXTENSION: ${{ matrix.extension }}
