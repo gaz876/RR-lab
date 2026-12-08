@@ -23,3 +23,7 @@ Lifecycle CI [48087231285](https://github.com/gaz876/RR-lab/actions/runs/4808723
 4. Add narrowly scoped read-only DNS and connectivity diagnostics; service running state is not proof of working VPN. No changes to routing or firewall during diagnostics.
 
 Public repository contains generic lab code only. No credentials, real diagnostic samples, installation on a router or production deployment. Preserve existing source and artifacts; avoid needless rebuilds. Documentation-only checkpoint does not change workflows.
+
+## Lifecycle runner infrastructure follow-up — 2026-12-08
+
+Run 48087231285 attempt 2: 25.12.6 PASS; 24.10.8 cancelled at the eight-minute job limit while apt was still acquiring runner dependencies. No compiler or lifecycle test failure was observed for that job. Log shows repeated regional EC2 mirror stalls and successful archive.ubuntu.com fallback downloads. Adjust only CI: skip apt when dependencies are already present, normalize EC2 mirror entries in the ephemeral runner's apt mirror list to official HTTPS archive, bound fetch retries/timeouts and raise job limit to 15 minutes. Keep both pinned interpreter SHAs, all test steps and security checks unchanged. Fresh CI pending; do not promote the package until both matrix jobs pass. No SDK rebuild or deployment.
