@@ -20,3 +20,4 @@ jobs:
           python3 lab/install-review/install-review.test.py
           python3 lab/install-review/ipk-inspect.test.py
           python3 lab/install-review/install-journal.test.py
+          python3 lab/install-review/service-review.test.py
