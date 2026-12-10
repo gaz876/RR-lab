@@ -5,6 +5,7 @@ on:
       - 'lab/install-review/procd-state.uc'
       - 'lab/install-review/procd-state.test.py'
       - 'lab/install-review/observe-quiescence.sh'
+      - 'lab/install-review/observe-quiescence.test.py'
       - 'lab/update/update-time-refresh.test.py'
       - 'lab/update/rr-time-fetch.c'
       - 'lab/update/rr-time-refresh.sh'
@@ -87,6 +88,7 @@ jobs:
         run: |
           sh -n lab/install-review/observe-quiescence.sh
           RR_UCODE_BUILD="$RUNNER_TEMP/ucode-build" python3 lab/install-review/procd-state.test.py
+          sudo env RR_UCODE_BUILD="$RUNNER_TEMP/ucode-build" python3 lab/install-review/observe-quiescence.test.py
           sh -n lab/update/verify-manifest.sh
           sudo env RR_USIGN="$RUNNER_TEMP/usign/usign" RR_UCODE_BUILD="$RUNNER_TEMP/ucode-build" python3 lab/update/target-verify.test.py
           sh -n lab/update/acquire.sh
