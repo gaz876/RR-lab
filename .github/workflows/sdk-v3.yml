@@ -116,7 +116,7 @@ jobs:
           test "${#output[@]}" -eq 1
           test -s "${output[0]}"
           grep -qx 'PKG_VERSION:=0.1.0' package/rr-diagnostics-v3/Makefile
-          grep -qx 'PKG_RELEASE:=3' package/rr-diagnostics-v3/Makefile
+          grep -qx 'PKG_RELEASE:=4' package/rr-diagnostics-v3/Makefile
           sha256sum "${output[0]}"
           ls -l "${output[0]}"
           mkdir -p "$RUNNER_TEMP/package-artifact"
@@ -216,40 +216,40 @@ jobs:
           mkdir "$root/etc/rr-diagnostics"
           printf '%s\n' synthetic > "$root/etc/rr-diagnostics/owner-fixture"
           # Native upgrade/downgrade exercise confined to this disposable root.
-          # r4 is a synthetic successor; r3 is the real SDK rollback target.
-          (cd "$base" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$lab/r3-files.sha256"
+          # r5 is a synthetic successor; r4 is the real SDK rollback target.
+          (cd "$base" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$lab/r4-files.sha256"
           if [ "$EXTENSION" = ipk ]; then
             "${manager[@]}" list-installed | sort > "$lab/before.list"
           else
-            "${manager[@]}" list -I | sort > "$lab/before.list"
+            "$host/apk" --root "$root" --no-network --arch aarch64_cortex-a53 list -I | sort > "$lab/before.list"
           fi
           mkdir -p "$lab/successor/usr/libexec/rr-diagnostics-v3"
-          printf '%s\n' synthetic-successor > "$lab/successor/usr/libexec/rr-diagnostics-v3/fixture-r4"
+          printf '%s\n' synthetic-successor > "$lab/successor/usr/libexec/rr-diagnostics-v3/fixture-r5"
           if [ "$EXTENSION" = ipk ]; then
-            python3 "$GITHUB_WORKSPACE/lab/install-review/make-rollback-ipk.py" "$lab/successor" "$lab/rr-diagnostics-v3_0.1.0-r4_aarch64_cortex-a53.ipk"
-            "${manager[@]}" install "$lab/rr-diagnostics-v3_0.1.0-r4_aarch64_cortex-a53.ipk"
-            "${manager[@]}" list-installed rr-diagnostics-v3 | grep -Fx 'rr-diagnostics-v3 - 0.1.0-r4'
+            python3 "$GITHUB_WORKSPACE/lab/install-review/make-rollback-ipk.py" "$lab/successor" "$lab/rr-diagnostics-v3_0.1.0-r5_aarch64_cortex-a53.ipk"
+            "${manager[@]}" install "$lab/rr-diagnostics-v3_0.1.0-r5_aarch64_cortex-a53.ipk"
+            "${manager[@]}" list-installed rr-diagnostics-v3 | grep -Fx 'rr-diagnostics-v3 - 0.1.0-r5'
           else
-            "$host/apk" mkpkg --info 'name:rr-diagnostics-v3' --info 'version:0.1.0-r4' --info 'arch:aarch64_cortex-a53' --files "$lab/successor" --output "$lab/rr-diagnostics-v3-r4.apk"
-            "${manager[@]}" add "$lab/rr-diagnostics-v3-r4.apk"
-            "${manager[@]}" list -I rr-diagnostics-v3 | grep -E '^rr-diagnostics-v3-0\.1\.0-r4 aarch64_cortex-a53( |$)'
+            "$host/apk" mkpkg --info 'name:rr-diagnostics-v3' --info 'version:0.1.0-r5' --info 'arch:aarch64_cortex-a53' --files "$lab/successor" --output "$lab/rr-diagnostics-v3-r5.apk"
+            "${manager[@]}" add "$lab/rr-diagnostics-v3-r5.apk"
+            "$host/apk" --root "$root" --no-network --arch aarch64_cortex-a53 list -I rr-diagnostics-v3 | grep -E '^rr-diagnostics-v3-0\.1\.0-r5 aarch64_cortex-a53( |$)'
           fi
-          test "$(cat "$base/fixture-r4")" = synthetic-successor
+          test "$(cat "$base/fixture-r5")" = synthetic-successor
           if [ "$EXTENSION" = ipk ]; then
             "${manager[@]}" --force-downgrade install "$package"
             "${manager[@]}" list-installed | sort > "$lab/after.list"
           else
             "${manager[@]}" add "$package"
-            "${manager[@]}" list -I | sort > "$lab/after.list"
+            "$host/apk" --root "$root" --no-network --arch aarch64_cortex-a53 list -I | sort > "$lab/after.list"
           fi
           cmp "$lab/before.list" "$lab/after.list"
-          test ! -e "$base/fixture-r4"
+          test ! -e "$base/fixture-r5"
           (cd "$base" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$lab/restored-files.sha256"
-          cmp "$lab/r3-files.sha256" "$lab/restored-files.sha256"
+          cmp "$lab/r4-files.sha256" "$lab/restored-files.sha256"
           test "$(find "$base" -type f | wc -l)" -eq 58
           test "$(cat "$root/etc/rr-diagnostics/owner-fixture")" = synthetic
           test "$(cat "$root/etc/rr-update/owner-fixture")" = synthetic
-          printf 'Native upgrade/rollback fixture restored exact r3 bytes and installed package list\n'
+          printf 'Native upgrade/rollback fixture restored exact r4 bytes and installed package list\n'
           if [ "$EXTENSION" = ipk ]; then
             "${manager[@]}" remove rr-diagnostics-v3
           else
@@ -297,7 +297,7 @@ jobs:
       - name: Retain verified lab package for offline inspection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: rr-diagnostics-v3-0.1.0-3-${{ matrix.version }}-${{ matrix.extension }}
+          name: rr-diagnostics-v3-0.1.0-4-${{ matrix.version }}-${{ matrix.extension }}
           path: ${{ runner.temp }}/package-artifact/
           if-no-files-found: error
           retention-days: 7
