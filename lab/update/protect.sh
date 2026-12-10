@@ -18,6 +18,7 @@ gid="$(id -g rrupdate)" || exit 2
 allowed() {
     [ ! -L "$conf" ] && [ -d "$conf" ] && [ "$(stat -c '%u:%g:%a' "$conf")" = "0:$gid:750" ] || return 1
     [ ! -e "$conf/.enabled-next" ] && [ ! -L "$conf/.enabled-next" ] || return 1
+    [ ! -e "$conf/.policy-value" ] && [ ! -L "$conf/.policy-value" ] || return 1
     m="$conf/enabled"
     [ ! -L "$m" ] && [ -f "$m" ] && [ "$(stat -c '%u:%g:%a:%h:%s' "$m")" = "0:$gid:640:1:2" ] || return 1
     [ "$(od -An -tx1 "$m" | tr -d ' \n')" = 310a ]

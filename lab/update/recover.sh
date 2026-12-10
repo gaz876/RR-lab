@@ -18,7 +18,7 @@ case "$fw" in 3.12.4|4.6.4) ;; *) exit 3;; esac
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
 allowed() {
     [ ! -L "$conf" ] && [ -d "$conf" ] && [ "$(stat -c '%u:%g:%a' "$conf")" = "0:$gid:750" ] || return 1
-    ! exists "$conf/.enabled-next" || return 1
+    ! exists "$conf/.enabled-next" && ! exists "$conf/.policy-value" || return 1
     m="$conf/enabled"
     [ ! -L "$m" ] && [ -f "$m" ] && [ "$(stat -c '%u:%g:%a:%h:%s' "$m")" = "0:$gid:640:1:2" ] || return 1
     [ "$(od -An -tx1 "$m" | tr -d ' \n')" = 310a ]

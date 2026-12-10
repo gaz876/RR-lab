@@ -10,11 +10,12 @@ start_service() {
     for dir in /usr/libexec/rr-diagnostics-v3 /usr/libexec/rr-diagnostics-v3/lab "$here"; do
         [ ! -L "$dir" ] && [ -d "$dir" ] && [ "$(stat -c '%u:%g:%a' "$dir")" = 0:0:755 ] || return 1
     done
-    for file in update-loop.sh update-tick.sh acquire.sh protect.sh recover.sh verify-manifest.sh manifest.uc discover.uc facts-board.uc rr-fetch rr-protect rr-state-sync rr-update-drop rr-update-facts; do
+    for file in update-loop.sh update-tick.sh acquire.sh protect.sh recover.sh verify-manifest.sh manifest.uc discover.uc facts-board.uc rr-fetch rr-protect rr-state-sync rr-update-drop rr-update-facts rr-update-boot rr-update-policy; do
         mode=644
         case "$file" in rr-*) mode=755;; esac
         [ ! -L "$here/$file" ] && [ -f "$here/$file" ] && [ "$(stat -c '%u:%g:%a:%h' "$here/$file")" = "0:0:$mode:1" ] || return 1
     done
+    "$here/rr-update-boot" || return 1
     procd_open_instance
     procd_set_param command /bin/sh "$here/update-loop.sh"
     procd_set_param term_timeout 240

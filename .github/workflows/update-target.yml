@@ -2,6 +2,8 @@ name: OpenWrt update target verifier
 on:
   push:
     paths:
+      - 'lab/update/rr-update-boot.c'
+      - 'lab/update/update-boot.test.py'
       - 'lab/update/rr-update-policy.c'
       - 'lab/update/luci/**'
       - 'lab/update/update-luci.test.py'
@@ -79,6 +81,7 @@ jobs:
           sh -n lab/update/protect.sh
           sh -n lab/update/recover.sh
           sh -n lab/update/rr-update.init
+          sudo python3 lab/update/update-boot.test.py
           sh -n lab/update/update-loop.sh
           sh -n lab/update/update-tick.sh
           sudo python3 lab/update/update-service.test.py

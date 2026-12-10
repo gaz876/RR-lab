@@ -35,7 +35,7 @@ static int absent(int fd,const char *name){
     return fstatat(fd,name,&s,AT_SYMLINK_NOFOLLOW)<0&&errno==ENOENT;
 }
 static int allowed(int conf,gid_t gid){
-    if(!absent(conf,".enabled-next"))return 0;
+    if(!absent(conf,".enabled-next")||!absent(conf,".policy-value"))return 0;
     int fd=openat(conf,"enabled",O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC);
     struct stat s;char b[3];int ok=0;
     if(fd>=0&&!fstat(fd,&s)&&S_ISREG(s.st_mode)&&s.st_uid==0&&s.st_gid==gid&&
