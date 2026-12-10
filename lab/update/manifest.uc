@@ -14,8 +14,8 @@ function decimal(s,lo,hi){
     let n=int(s);
     return type(n)=='int'&&n>=lo&&n<=hi?n:null;
 }
-function ver(s,apk){
-    let m=full(s,apk?/^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})-r(0|[1-9][0-9]{0,3})$/:/^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})-(0|[1-9][0-9]{0,3})$/);
+function ver(s,native){
+    let m=full(s,native?/^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})-r(0|[1-9][0-9]{0,3})$/:/^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})-(0|[1-9][0-9]{0,3})$/);
     return m===null?null:[int(m[1]),int(m[2]),int(m[3]),int(m[4])];
 }
 function newer(a,b){
@@ -28,7 +28,7 @@ try{
     let ext=fw==='3.12.4'&&ow==='24.10.8'&&manager==='opkg'?'ipk':
             fw==='4.6.4'&&ow==='25.12.6'&&manager==='apk'?'apk':null;
     if(ext===null||ARGV[2]!==target||ARGV[3]!==arch||ARGV[10]!=='trusted-clock')exit(3);
-    let installed=ver(ARGV[5],manager==='apk'),floor=decimal(ARGV[6],0,2147483647),floorver=ver(ARGV[7],false),
+    let installed=ver(ARGV[5],true),floor=decimal(ARGV[6],0,2147483647),floorver=ver(ARGV[7],false),
         now=decimal(ARGV[8],1700000000,4102444800),release=decimal(ARGV[9],1,2147483647);
     if(installed===null||floor===null||floorver===null||now===null||release===null||release<=floor)exit(3);
     let raw=stdin.read(2049);

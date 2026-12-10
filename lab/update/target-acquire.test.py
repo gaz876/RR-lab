@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix="rr-acquire-") as raw:
     metadata()
     def run(fw="4.6.4",expect=0,floor="1",root=False):
         ow,manager,_=PROFILES[fw]
-        args=[fw,ow,TARGET,ARCH,manager,"0.1.0-r1" if manager=="apk" else "0.1.0-1",floor,"0.1.0-1",str(now),"trusted-clock"]
+        args=[fw,ow,TARGET,ARCH,manager,"0.1.0-r1",floor,"0.1.0-1",str(now),"trusted-clock"]
         calls.write_text("")
         r=subprocess.run(["sh",str(here/"acquire.sh"),"--acquire",*args],user=0 if root else u.pw_uid,group=0 if root else u.pw_gid,extra_groups=[],capture_output=True,timeout=15)
         assert r.returncode==expect,(r.returncode,expect,r.stdout,r.stderr)

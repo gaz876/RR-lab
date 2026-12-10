@@ -44,13 +44,13 @@ with tempfile.TemporaryDirectory(prefix="rr-target-verify-") as raw:
             asset=PACKAGE+"-0.1.0-2-"+fw+"-"+ARCH+"."+ext,size="12345",sha256="b"*64,commit="a"*40)
         def encode(x):return "".join(k+"="+x[k]+"\n" for k in FIELDS).encode()
         raw=encode(m)
-        args=[fw,ow,TARGET,ARCH,manager,"0.1.0-r1" if manager=="apk" else "0.1.0-1","1","0.1.0-1",str(now),"2","trusted-clock"]
+        args=[fw,ow,TARGET,ARCH,manager,"0.1.0-r1","1","0.1.0-1",str(now),"2","trusted-clock"]
         sign(raw);assert run(args)=={"asset":m["asset"],"sequence":2,"version":m["version"],"size":12345,"sha256":"b"*64}
         run(args,2,root=True)
-        for i,v in [(0,"unknown"),(2,"other"),(3,"aarch64_generic"),(4,"other"),(5,"0.1.0-r10" if manager=="apk" else "0.1.0-10"),
+        for i,v in [(0,"unknown"),(2,"other"),(3,"aarch64_generic"),(4,"other"),(5,"0.1.0-r10"),
                     (6,"2"),(7,"0.1.0-2"),(8,str(now+86400)),(9,"3"),(10,"unverified")]:
             a=args.copy();a[i]=v;run(a,3)
-        a=args.copy();a[5]="0.1.0-1" if manager=="apk" else "0.1.0-r1";run(a,3)
+        a=args.copy();a[5]="0.1.0-1";run(a,3)
         for k,v in [("size","2097153"),("asset","../SECRET_FIXTURE.apk"),("sequence","02"),("version","0.1.00-2"),("sha256","b"*63),("commit","x"*40),("expires",str(now+31*86400)),("channel","other"),("sha256","b"*64+"\x00x")]:
             sign(encode({**m,k:v}));run(args,3)
         for invalid in [raw+b"extra=SECRET_FIXTURE\n",raw.replace(b"\n",b"\r\n"),raw[:-1],raw.replace(b"schema=1\n",b"schema=1\nschema=1\n")]:
