@@ -52,6 +52,7 @@ allowed || exit 2
 [ "$(stat -c '%s' "$p/time.body")" -le 256 ] || exit 3
 {
     IFS= read -r record && IFS= read -r comment && IFS= read -r sig || exit 3
+    extra=""
     if IFS= read -r extra; then exit 3; fi
     [ -z "$extra" ] || exit 3
 } <"$p/time.body"

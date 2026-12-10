@@ -10,9 +10,9 @@ start_service() {
     for dir in /usr/libexec/rr-diagnostics-v3 /usr/libexec/rr-diagnostics-v3/lab "$here"; do
         [ ! -L "$dir" ] && [ -d "$dir" ] && [ "$(stat -c '%u:%g:%a' "$dir")" = 0:0:755 ] || return 1
     done
-    for file in update-loop.sh update-tick.sh acquire.sh protect.sh recover.sh verify-manifest.sh manifest.uc discover.uc facts-board.uc rr-fetch rr-protect rr-state-sync rr-update-drop rr-update-facts rr-update-boot rr-update-policy; do
+    for file in update-loop.sh update-tick.sh acquire.sh protect.sh recover.sh verify-manifest.sh manifest.uc discover.uc facts-board.uc rr-fetch rr-protect rr-state-sync rr-update-drop rr-update-facts rr-update-boot rr-update-policy rr-time-anchor.sh rr-time-refresh.sh rr-time-fetch; do
         mode=644
-        case "$file" in rr-*) mode=755;; esac
+        case "$file" in *.sh|*.uc|*.init) ;; rr-*) mode=755;; esac
         [ ! -L "$here/$file" ] && [ -f "$here/$file" ] && [ "$(stat -c '%u:%g:%a:%h' "$here/$file")" = "0:0:$mode:1" ] || return 1
     done
     "$here/rr-update-boot" || return 1

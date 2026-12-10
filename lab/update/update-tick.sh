@@ -19,14 +19,14 @@ allowed(){
     [ "$(od -An -tx1 "$m" | tr -d ' \n')" = 310a ]
 }
 allowed || exit 2
-for f in rr-update-facts rr-update-drop acquire.sh protect.sh recover.sh; do
-    mode=644; case "$f" in rr-*) mode=755;; esac
+for f in rr-update-facts rr-update-drop acquire.sh protect.sh recover.sh rr-time-refresh.sh; do
+    mode=644; case "$f" in rr-update-facts|rr-update-drop) mode=755;; esac
     [ ! -L "$here/$f" ] && [ -f "$here/$f" ] && [ "$(stat -c '%u:%g:%a:%h' "$here/$f")" = "0:0:$mode:1" ] || exit 3
 done
 # Provider must independently establish live identity, native
 # installed version and trusted time on every invocation. Never source/eval it.
 facts(){
-    raw="$(timeout -s KILL 10 "$here/rr-update-facts")" || return 1
+    raw="$(timeout -s KILL 10 "$here/rr-update-facts")" || return $?
     [ "${#raw}" -le 160 ] || return 1
     printf '%s\n' "$raw" | grep -Eq '^(3\.12\.4 24\.10\.8|4\.6\.4 25\.12\.6) mediatek/filogic aarch64_cortex-a53 (apk|opkg) (0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})-r(0|[1-9][0-9]{0,3}) [0-9]{10} trusted-clock$' || return 1
     set -- $raw
@@ -35,7 +35,18 @@ facts(){
     [ "$7" -ge 1700000000 ] && [ "$7" -le 4102444800 ] || return 1
     printf '%s\n' "$raw"
 }
-first="$(facts)" || exit 3
+rc=0
+first="$(facts)" || rc=$?
+if [ "$rc" -eq 4 ]; then
+    # Only a clock-specific failure after identity verification permits refresh.
+    # No refresh when the service is disabled, identity unknown or package invalid.
+    allowed || exit 2
+    /bin/sh "$here/rr-time-refresh.sh" >/dev/null || exit $?
+    allowed || exit 2
+    first="$(facts)" || exit 3
+elif [ "$rc" -ne 0 ]; then
+    exit 3
+fi
 set -- $first
 identity="$1 $2 $3 $4 $5 $6"
 # Recovery precedes every network attempt; a ready candidate blocks polling.

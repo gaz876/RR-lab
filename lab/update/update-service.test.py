@@ -24,6 +24,7 @@ with tempfile.TemporaryDirectory(prefix="rr-loop-test-") as raw:
     def recovery(state):
         script("recover.sh",'echo recover >>"'+str(calls)+'"; printf \'%s\\n\' \'{"state":"'+state+'"}\'',0o644)
     recovery("idle")
+    script("rr-time-refresh.sh","exit 99",0o644)
     tick=here/"update-tick.sh"
     tick.write_text((ROOT/"update-tick.sh").read_text().replace("/usr/libexec/rr-diagnostics-v3/lab/update",str(here)).replace("/etc/rr-update",str(conf)).replace("rrupdate","nobody"))
     # rr-update-facts/drop filenames are not changed by account substitution.
@@ -40,6 +41,15 @@ with tempfile.TemporaryDirectory(prefix="rr-loop-test-") as raw:
     (here/"rr-update-facts").unlink();run(3,[])
     script("rr-update-facts",'echo facts >>"'+str(calls)+'"; echo "'+facts.replace("trusted-clock","unverified")+'"',0o755)
     run(3,["facts"])
+    # Clock-only failure triggers exactly one refresh and a new facts check.
+    clock=d/"clock"
+    script("rr-update-facts",'echo facts >>"'+str(calls)+'"; [ -f "'+str(clock)+'" ] || exit 4; echo "'+facts+'"',0o755)
+    script("rr-time-refresh.sh",'echo refresh >>"'+str(calls)+'"; touch "'+str(clock)+'"',0o644)
+    recovery("ready");run(0,["facts","refresh","facts","recover"])
+    clock.unlink()
+    script("rr-time-refresh.sh",'echo refresh >>"'+str(calls)+'"; exit 3',0o644)
+    run(3,["facts","refresh"])
+    enable("0");run(2,[]);enable("1")
     # Native launcher compiles and refuses an unprivileged caller and extra arguments.
     target=d/"rr-update-drop"
     subprocess.run(["cc","-std=c11","-O2","-Wall","-Wextra","-Werror",str(ROOT/"rr-update-drop.c"),"-o",str(target)],check=True)

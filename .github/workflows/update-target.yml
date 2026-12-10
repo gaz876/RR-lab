@@ -2,6 +2,7 @@ name: OpenWrt update target verifier
 on:
   push:
     paths:
+      - 'lab/update/update-time-refresh.test.py'
       - 'lab/update/rr-time-fetch.c'
       - 'lab/update/rr-time-refresh.sh'
       - 'lab/update/update-time-transport.test.py'
@@ -71,9 +72,9 @@ jobs:
           persist-credentials: false
       - name: Build pinned target-version interpreters and verifier
         run: |
-          if ! dpkg-query -W -f='${Status}' libjson-c-dev 2>/dev/null | grep -qx 'install ok installed'; then
+          if ! dpkg-query -W -f='${Status}' libjson-c-dev 2>/dev/null | grep -qx 'install ok installed' || ! pkg-config --exists libcurl; then
             sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update -qq
-            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y --no-install-recommends libjson-c-dev
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 install -y --no-install-recommends libjson-c-dev libcurl4-openssl-dev pkg-config
           fi
           cmake -S upstream-ucode -B "$RUNNER_TEMP/ucode-build" -DFS_SUPPORT=ON -DUBUS_SUPPORT=OFF -DUCI_SUPPORT=OFF -DULOOP_SUPPORT=OFF -DDEBUG_SUPPORT=OFF -DRESOLV_SUPPORT=OFF -DRTNL_SUPPORT=OFF -DNL80211_SUPPORT=OFF -DLOG_SUPPORT=OFF
           cmake --build "$RUNNER_TEMP/ucode-build" --target ucode fs_lib -j2
@@ -91,6 +92,7 @@ jobs:
           sudo python3 lab/update/update-boot.test.py
           sh -n lab/update/rr-time-refresh.sh
           sudo python3 lab/update/update-time-transport.test.py
+          sudo env RR_USIGN="$RUNNER_TEMP/usign/usign" python3 lab/update/update-time-refresh.test.py
           sh -n lab/update/rr-time-anchor.sh
           sudo env RR_USIGN="$RUNNER_TEMP/usign/usign" python3 lab/update/update-time.test.py
           RR_USIGN="$RUNNER_TEMP/usign/usign" node --test lab/update/time-worker.test.mjs

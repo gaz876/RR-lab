@@ -50,25 +50,25 @@ case "$manager" in
         ;;
 esac
 # Boot-scoped owner time attestation: boot UUID, trusted epoch, uptime seconds.
-# Deliberately expires after 24h; no persistent or automatic renewal.
-file "$protected/clock" 128 || exit 3
+# Expires after 24h. Exit 4 exclusively for clock failures, after local identity checks.
+file "$protected/clock" 128 || exit 4
 anchor="$(cat "$protected/clock")"
 set -- $anchor
-[ "$#" -eq 3 ] && [ "$anchor" = "$*" ] && [ "$(wc -c <"$protected/clock")" -eq "$(printf '%s\n' "$anchor" | wc -c)" ] || exit 3
-printf '%s\n' "$anchor" | grep -Eq '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12} [1-4][0-9]{9} (0|[1-9][0-9]{0,8})$' || exit 3
-[ "$1" = "$(cat /proc/sys/kernel/random/boot_id)" ] || exit 3
+[ "$#" -eq 3 ] && [ "$anchor" = "$*" ] && [ "$(wc -c <"$protected/clock")" -eq "$(printf '%s\n' "$anchor" | wc -c)" ] || exit 4
+printf '%s\n' "$anchor" | grep -Eq '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12} [1-4][0-9]{9} (0|[1-9][0-9]{0,8})$' || exit 4
+[ "$1" = "$(cat /proc/sys/kernel/random/boot_id)" ] || exit 4
 epoch="$2"; then="$3"
-[ "$epoch" -ge 1700000000 ] && [ "$epoch" -le 4102444800 ] || exit 3
+[ "$epoch" -ge 1700000000 ] && [ "$epoch" -le 4102444800 ] || exit 4
 read -r up rest </proc/uptime
 up="${up%%.*}"
-printf '%s\n' "$up" | grep -Eq '^(0|[1-9][0-9]{0,8})$' || exit 3
-[ "$up" -ge "$then" ] || exit 3
+printf '%s\n' "$up" | grep -Eq '^(0|[1-9][0-9]{0,8})$' || exit 4
+[ "$up" -ge "$then" ] || exit 4
 elapsed=$((up-then))
-[ "$elapsed" -le 86400 ] || exit 3
+[ "$elapsed" -le 86400 ] || exit 4
 now="$(date +%s)"
-printf '%s\n' "$now" | grep -Eq '^[1-4][0-9]{9}$' || exit 3
-[ "$now" -ge 1700000000 ] && [ "$now" -le 4102444800 ] || exit 3
+printf '%s\n' "$now" | grep -Eq '^[1-4][0-9]{9}$' || exit 4
+[ "$now" -ge 1700000000 ] && [ "$now" -le 4102444800 ] || exit 4
 expected=$((epoch+elapsed))
 diff=$((now-expected))
-[ "$diff" -ge -5 ] && [ "$diff" -le 5 ] || exit 3
+[ "$diff" -ge -5 ] && [ "$diff" -le 5 ] || exit 4
 printf '%s %s mediatek/filogic aarch64_cortex-a53 %s %s %s trusted-clock\n' "$fw" "$ow" "$manager" "$version" "$now"
