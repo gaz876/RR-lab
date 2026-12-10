@@ -80,3 +80,50 @@ with tempfile.TemporaryDirectory(prefix="rr-protect-test-") as raw:
     args,payload=prepare();(store/".pending").mkdir(mode=0o700);run(args,6);clear()
     args,payload=prepare();(protected/".lock").mkdir(mode=0o700);run(args,6);(protected/".lock").rmdir()
     print("RR-11 root protected copy, reverified signed bytes, persistent pending and unsafe input refusal PASS")
+
+    # Durable recovery uses the same isolated store and pinned real verifiers.
+    source=(ROOT/"rr-state-sync.c").read_text().replace('"/etc/rr-update"','"'+str(conf)+'"').replace('"rrupdate"','"nobody"')
+    (here/"state.c").write_text(source)
+    subprocess.run(["cc","-std=c11","-O2","-Wall","-Wextra","-Werror",str(here/"state.c"),"-o",str(here/"rr-state-sync")],check=True)
+    (here/"recover.sh").write_text((ROOT/"recover.sh").read_text().replace("/etc/rr-update",str(conf)).replace("/tmp/rr-update-protected",str(protected)).replace("[ ! -L /tmp ]",'[ ! -L "'+str(tmp)+'" ]').replace("'%u:%a' /tmp","'%u:%a' "+str(tmp)).replace("rrupdate","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin"))
+    def record(name,value):
+        p=store/name;p.write_text(value+"\n");p.chmod(0o600)
+    def baseline(fw):
+        for n in ("ready",".pending"):
+            if (store/n).exists():shutil.rmtree(store/n)
+        for n in ("floor",".floor-next"):
+            (store/n).unlink(missing_ok=True)
+        if (protected/"capture").exists():shutil.rmtree(protected/"capture")
+        record("floor",fw+" 1 0.1.0-1 "+"0"*64)
+    def recover(args,expect=0,state="ready"):
+        a=args[:6]+args[8:]
+        r=subprocess.run(["sh",str(here/"recover.sh"),"--recover",*a],capture_output=True,timeout=40)
+        assert r.returncode==expect,(r.returncode,expect,r.stdout,r.stderr)
+        if expect:assert not r.stdout
+        else:assert json.loads(r.stdout)=={"state":state}
+    for fw in PROFILES:
+        for phase in ("pending","prepared","committed"):
+            baseline(fw);args,payload=prepare(fw);recover(args,state="idle");run(args)
+            p=store/".pending"
+            expected=fw+" 2 0.1.0-2 "+hashlib.sha256((p/"manifest.txt").read_bytes()).hexdigest()
+            if phase!="pending":record(".floor-next",expected)
+            if phase=="committed":
+                subprocess.run([str(here/"rr-state-sync"),"--floor"],check=True)
+            # Simulated reboot loses volatile capture, but not the durable store.
+            shutil.rmtree(protected/"capture")
+            recover(args);recover(args)
+            assert (store/"floor").read_text()==expected+"\n"
+            assert (store/"ready/package.bin").read_bytes()==payload
+            assert not (store/".pending").exists() and not (store/".floor-next").exists()
+        baseline(fw);args,payload=prepare(fw);run(args)
+        record(".floor-next",fw+" 3 0.1.0-3 "+"a"*64)
+        recover(args,6);assert not (store/"ready").exists()
+        (store/".floor-next").unlink()
+        enable(b"0\n");recover(args,2);enable()
+        (store/".pending/package.bin").write_bytes(b"corrupt")
+        recover(args,3);assert not (store/"ready").exists()
+        baseline(fw);args,payload=prepare(fw);run(args)
+        expired=args.copy();expired[8]=str(now+86400)
+        recover(expired,3)
+        (store/"floor").unlink();recover(args,3)
+    print("RR-11 root durable recovery, prepared/committed interruption states and refusal PASS")
