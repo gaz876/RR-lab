@@ -46,4 +46,35 @@ with tempfile.TemporaryDirectory(prefix="rr-install-gate-") as raw:
     marker.unlink();marker.write_text("invalid");assert not allowed();run(6,"--hold",token)
     marker.unlink();etc.chmod(0o777);run(3,"--hold",token);assert not marker.exists()
     etc.chmod(0o755);run(0,"--hold",token);assert not allowed();run(0,"--check",token)
-print("RR-11 persistent bound gate, malformed record, no clear and service predicate refusal PASS")
+    # Explicit owner-reviewed archive; never an automatic clear.
+    history=etc/"rr-install-history"
+    evidence="c"*64
+    run(3,"--archive",token,"installed",evidence);assert not allowed()
+    history.mkdir(mode=0o700)
+    run(3,"--archive",token,"installed",evidence);assert not allowed()
+    receipt=marker/"release.review"
+    def review(outcome="installed",tx=token,ev=evidence):
+        receipt.write_text("rr-install-release-v1 "+tx+" "+outcome+" "+ev+"\n")
+        receipt.chmod(0o600)
+    review()
+    run(2,"--archive",token,"unknown",evidence)
+    run(2,"--archive",token,"installed","0"*64)
+    run(3,"--archive",other,"installed",evidence)
+    run(3,"--archive",token,"abandoned",evidence)
+    run(3,"--archive",token,"installed","d"*64)
+    run(2,"--archive",token,"installed",evidence,user=u.pw_uid,group=u.pw_gid,extra_groups=[])
+    run(3,"--check",token)
+    receipt.chmod(0o644);run(3,"--archive",token,"installed",evidence);receipt.chmod(0o600)
+    extra=marker/"unexpected";extra.touch();run(3,"--archive",token,"installed",evidence);extra.unlink()
+    old=history/token;old.mkdir(mode=0o700)
+    run(6,"--archive",token,"installed",evidence);assert not allowed();old.rmdir()
+    history.chmod(0o755);run(3,"--archive",token,"installed",evidence);history.chmod(0o700)
+    run(0,"--archive",token,"installed",evidence)
+    assert allowed() and (old/"transaction.sha256").read_text()==token+"\n"
+    assert (old/"release.review").read_text()=="rr-install-release-v1 "+token+" installed "+evidence+"\n"
+    run(6,"--hold",token);assert allowed()
+    run(0,"--hold",other);assert not allowed()
+    review("rolled-back",other)
+    run(0,"--archive",other,"rolled-back",evidence)
+    assert allowed() and (history/other/"release.review").is_file()
+print("RR-11 bound gate, owner receipt, no-replace archive and replay refusal PASS")
