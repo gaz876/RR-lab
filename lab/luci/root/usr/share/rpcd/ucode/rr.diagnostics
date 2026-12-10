@@ -82,5 +82,50 @@ function getStatus(){
         return {state:'fresh',age_s:age,telemetry:x.telemetry,services:x.services,network:x.network};
     } catch(e){return {state:'unavailable'};}
 }
-const methods={status:{call:function(){return getStatus();}}};
+// Read-only bounded projection of local history. No inventory or raw logs.
+const policyDirectory='/etc/rr-diagnostics';
+function localAllowed(){
+    let d=lstat(policyDirectory),m=lstat(policyDirectory+'/v3-enabled');
+    return type(d)=='object'&&d.type==='directory'&&d.uid===owner&&d.gid>0&&d.mode===488&&
+        type(m)=='object'&&m.type==='file'&&m.uid===owner&&m.gid===d.gid&&m.mode===416&&m.nlink===1&&m.size===2&&
+        lstat(policyDirectory+'/.v3-policy-next')===null&&lstat(policyDirectory+'/enabled')===null&&lstat(policyDirectory+'/v2-enabled')===null&&
+        readfile(policyDirectory+'/v3-enabled',3)==='1\n';
+}
+function safeHistory(s){
+    return type(s)=='object'&&s.type==='file'&&s.uid===owner&&s.mode===384&&s.nlink===1&&bounded(s.size,1,132000);
+}
+function getHistory(){
+    try{
+        if(!localAllowed())return {state:'disabled'};
+        const parent=lstat('/tmp');
+        if(type(parent)!='object'||parent.type!=='directory'||parent.uid!==0||
+           ((parent.mode&18)!=0&&(parent.mode&512)==0))return {state:'unavailable'};
+        let d=lstat(directory);
+        if(!safeDir(d))return {state:'unavailable'};
+        const path=directory+'/history.json';
+        let s=lstat(path);
+        if(!safeHistory(s))return {state:'unavailable'};
+        let raw=readfile(path,132001),after=lstat(path),dirAfter=lstat(directory);
+        if(!safeHistory(after)||!safeDir(dirAfter)||d.inode!==dirAfter.inode||
+            s.inode!==after.inode||s.mtime!==after.mtime||s.size!==after.size||
+            type(raw)!='string'||length(raw)!==s.size)return {state:'unavailable'};
+        let doc=json(raw);
+        if(!exact(doc,['v','samples'])||doc.v!==1||type(doc.samples)!='array'||length(doc.samples)>60)return {state:'unavailable'};
+        let rows=[];
+        for(let r in doc.samples){
+            if(!exact(r,['observed_wall_s','snapshot'])||!bounded(r.observed_wall_s,0,4102444800)||!valid(r.snapshot))return {state:'unavailable'};
+            const x=r.snapshot,t=x.telemetry,n=x.network,svc=x.services===null?null:x.services.services;
+            push(rows,{observed_wall_s:r.observed_wall_s,uptime_s:t.uptime_s,mem_available_kib:t.mem_available_kib,
+                load1_milli:t.load1_milli,wan:n===null?'unknown':n.wan,
+                podkop:svc===null?'unknown':svc.podkop,sing_box:svc===null?'unknown':svc['sing-box'],
+                tailscale:n===null?'unknown':n.tailscale_backend,dns_listener:n===null?'unknown':n.dns_listener,
+                proxy_listener:n===null?'unknown':n.proxy_listener});
+        }
+        if(!localAllowed())return {state:'disabled'};
+        const result={state:'available',clock:'unverified',samples:rows};
+        if(length(sprintf('%J',result))>32768)return {state:'unavailable'};
+        return result;
+    }catch(e){return {state:'unavailable'};}
+}
+const methods={status:{call:function(){return getStatus();}},history:{call:function(){return getHistory();}}};
 return {'rr.diagnostics':methods};

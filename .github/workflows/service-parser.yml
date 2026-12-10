@@ -87,6 +87,7 @@ jobs:
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/cloud.test.py
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/unified.test.py
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/history.test.py
+          sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/history-read.test.py
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/lifecycle.test.py
           sudo python3 lab/luci/activation-plan.test.py
           sudo python3 lab/luci/activation-transaction.test.py

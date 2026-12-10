@@ -30,16 +30,23 @@ test('real ucode read-only cache method rejects stale, malformed, symlink, permi
    unlinkSync(file);const target=join(d,'outside');writeFileSync(target,JSON.stringify(snapshot),{mode:0o600});symlinkSync(target,file);assert.deepEqual(run(),{state:'unavailable'});
  }finally{rmSync(d,{recursive:true,force:true});}
 });
-test('LuCI declares exactly one read-only method, renders safe text and no save/apply',async()=>{
- assert.deepEqual(acl,{'luci-app-rr-diagnostics':{description:'Read sanitized local diagnostics only',read:{ubus:{'rr.diagnostics':['status']}}}});
+test('LuCI declares exactly two read-only methods, renders safe text and no save/apply',async()=>{
+ assert.deepEqual(acl,{'luci-app-rr-diagnostics':{description:'Read sanitized local diagnostics only',read:{ubus:{'rr.diagnostics':['status','history']}}}});
  assert.deepEqual(menu['admin/status/rr-diagnostics'].depends,{acl:['luci-app-rr-diagnostics']});
  let calls=0;
- const rpcMock={declare(d){assert.equal(d.object,'rr.diagnostics');assert.equal(d.method,'status');return ()=>{calls++;return Promise.reject(new Error('SECRET_FIXTURE'));};}};
+ const rpcMock={declare(d){assert.equal(d.object,'rr.diagnostics');assert.ok(['status','history'].includes(d.method));return ()=>{calls++;return Promise.reject(new Error('SECRET_FIXTURE'));};}};
  const ui=new Function('view','rpc','E','_',view)({extend:x=>x},rpcMock,(tag,attrs,children)=>({tag,attrs,children}),x=>x);
  assert.equal(ui.handleSave,null);assert.equal(ui.handleSaveApply,null);assert.equal(ui.handleReset,null);
- assert.deepEqual(await ui.load(),{});assert.equal(calls,1);
+ assert.deepEqual(await ui.load(),[{},{}]);assert.equal(calls,2);
  for(const d of [{state:'stale'}, {state:'fresh',age_s:181}, {state:'fresh',age_s:0,telemetry:{uptime_s:'SECRET_FIXTURE'},network:{wan:'<img src=x onerror=SECRET_FIXTURE>'}}]){
-   const output=JSON.stringify(ui.render(d));assert.ok(!output.includes('SECRET_FIXTURE'));assert.ok(!output.includes('onerror'));
+   const output=JSON.stringify(ui.render([d,{}]));assert.ok(!output.includes('SECRET_FIXTURE'));assert.ok(!output.includes('onerror'));
  }
- assert.ok(JSON.stringify(ui.render({state:'fresh',age_s:0,...snapshot})).includes('Router diagnostics'));
+ assert.ok(JSON.stringify(ui.render([{state:'fresh',age_s:0,...snapshot},{}])).includes('Router diagnostics'));
+});
+
+test('local history remains visible when fresh snapshot is unavailable; renders only allowed values',()=>{
+ const ui=new Function('view','rpc','E','_',view)({extend:x=>x},{declare:()=>()=>Promise.resolve({})},(tag,attrs,children)=>({tag,attrs,children}),x=>x);
+ const row={observed_wall_s:1700000000,uptime_s:123,mem_available_kib:1234,load1_milli:250,wan:'down',podkop:'stopped',sing_box:'unknown',tailscale:'SECRET_FIXTURE',dns_listener:'not_observed',proxy_listener:'unknown',raw:'SECRET_FIXTURE'};
+ const result=JSON.stringify(ui.render([{state:'stale'},{state:'available',clock:'unverified',samples:[row]}]));
+ assert.ok(result.includes('Local history'));assert.ok(result.includes('Down'));assert.ok(result.includes('Stopped'));assert.ok(!result.includes('SECRET_FIXTURE'));
 });

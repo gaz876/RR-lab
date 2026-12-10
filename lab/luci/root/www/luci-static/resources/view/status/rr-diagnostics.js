@@ -2,6 +2,7 @@
 'require view';
 'require rpc';
 var getStatus=rpc.declare({object:'rr.diagnostics',method:'status',expect:{'':{}},reject:true});
+var getHistory=rpc.declare({object:'rr.diagnostics',method:'history',expect:{'':{}},reject:true});
 var labels={
  unknown:_('Unknown'),up:_('Up'),down:_('Down'),pending:_('Pending'),unavailable:_('Unavailable'),
  running:_('Running'),starting:_('Starting'),needs_login:_('Needs login'),needs_approval:_('Needs approval'),
@@ -20,13 +21,36 @@ function table(rows){
   return E('tr',{'class':'tr'},[E('td',{'class':'td'},[r[0]]),E('td',{'class':'td'},[r[1]])]);
  }));
 }
+function historyView(h){
+ var out=[E('h3',{},[_('Local history')]),E('p',{},[_('Last 60 samples in collection order. Router clock is unverified; gaps and reboot are possible. No cloud access.')])];
+ if(!h||h.state!=='available'||h.clock!=='unverified'||!Array.isArray(h.samples)||h.samples.length>60){
+  out.push(E('p',{},[h&&h.state==='disabled'?_('Local history disabled.'):_('No valid local history available.')]));return out;
+ }
+ var svc=['unknown','not_registered','no_instances','running','stopped','partial'];
+ var wan=['unknown','up','down','pending','unavailable'];
+ var ts=['unknown','running','starting','needs_login','needs_approval','stopped','no_state'];
+ var listen=['unknown','not_observed','tcp_only','udp_only','tcp_udp'];
+ var rows=[[_('Router time (UTC)'),_('Uptime (s)'),_('Free memory (KiB)'),_('Load x1000'),'WAN','Podkop','sing-box','Tailscale',_('DNS listener'),_('Proxy listener')]];
+ h.samples.forEach(function(r){
+  r=r||{};
+  var stamp=Number.isSafeInteger(r.observed_wall_s)&&r.observed_wall_s>=0&&r.observed_wall_s<=4102444800?
+    new Date(r.observed_wall_s*1000).toISOString().replace('T',' ').slice(0,19):labels.unknown;
+  rows.push([stamp,number(r.uptime_s,4294967295),number(r.mem_available_kib,16777216),number(r.load1_milli,1000000),
+   state(r.wan,wan),state(r.podkop,svc),state(r.sing_box,svc),state(r.tailscale,ts),state(r.dns_listener,listen),state(r.proxy_listener,listen)]);
+ });
+ out.push(E('div',{'style':'overflow-x:auto'},[E('table',{'class':'table'},rows.map(function(r,i){
+  return E('tr',{'class':'tr'},r.map(function(x){return E(i===0?'th':'td',{'class':i===0?'th':'td'},[x]);}));
+ }))]));
+ return out;
+}
 return view.extend({
- load:function(){return getStatus().catch(function(){return {};});},
- render:function(d){
+ load:function(){return Promise.all([getStatus().catch(function(){return {}; }),getHistory().catch(function(){return {}; })]);},
+ render:function(data){
+  var d=Array.isArray(data)?data[0]:{},h=Array.isArray(data)?data[1]:{};
   var out=[E('h2',{},[_('Router diagnostics')]),E('p',{},[_('Read-only local snapshot. Opening this page does not run probes or upload data.')])];
   if(!d||d.state!=='fresh'||!Number.isSafeInteger(d.age_s)||d.age_s<0||d.age_s>180){
    out.push(E('p',{},[d&&d.state==='stale'?_('Snapshot is stale. No current status available.'):_('No valid local snapshot available.')]));
-   return E('div',{},out);
+   return E('div',{},out.concat(historyView(h)));
   }
   var t=d.telemetry||{},s=(d.services||{}).services||{},n=d.network||{};
   var wan=['unknown','up','down','pending','unavailable'],svc=['unknown','not_registered','no_instances','running','stopped','partial'];
@@ -34,7 +58,7 @@ return view.extend({
   out.push(table([[_('Snapshot age (s)'),number(d.age_s,180)],[_('Uptime (s)'),number(t.uptime_s,4294967295)],[_('Memory total (KiB)'),number(t.mem_total_kib,16777216)],[_('Memory available (KiB)'),number(t.mem_available_kib,16777216)],[_('Load x1000'),number(t.load1_milli,1000000)]]));
   out.push(table([['WAN',state(n.wan,wan)],['WAN6',state(n.wan6,wan)],['Tailscale backend',state(n.tailscale_backend,ts)],['Podkop',state(s.podkop,svc)],['sing-box',state(s['sing-box'],svc)],['dnsmasq',state(s.dnsmasq,svc)],[_('DNS listener'),state(n.dns_listener,listen)],[_('Proxy listener'),state(n.proxy_listener,listen)],[_('DNS resolution'),state(n.dns,['not_tested'])],[_('Internet reachability'),state(n.internet,['not_tested'])],[_('Tailnet peer'),state(n.tailnet_peer,['not_tested'])],[_('Client VPN routing'),state(n.client_vpn,['not_tested'])]]));
   out.push(E('p',{},[_('Interface and listener states do not prove Internet access or client VPN routing.')]));
-  return E('div',{},out);
+  return E('div',{},out.concat(historyView(h)));
  },
  handleSave:null,handleSaveApply:null,handleReset:null
 });
