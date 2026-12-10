@@ -1,0 +1,19 @@
+{
+  "luci-app-rr-update-control": {
+    "description": "Control signed update checks only",
+    "read": {
+      "ubus": {
+        "rr.update.control": [
+          "status"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "rr.update.control": [
+          "set"
+        ]
+      }
+    }
+  }
+}

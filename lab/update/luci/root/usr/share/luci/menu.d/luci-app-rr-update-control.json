@@ -1,0 +1,15 @@
+{
+  "admin/status/rr-update-control": {
+    "title": "Package updates",
+    "order": 88,
+    "action": {
+      "type": "view",
+      "path": "status/rr-update-control"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-rr-update-control"
+      ]
+    }
+  }
+}
