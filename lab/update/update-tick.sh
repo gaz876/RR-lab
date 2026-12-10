@@ -22,10 +22,10 @@ for f in rr-update-facts rr-update-drop acquire.sh protect.sh recover.sh; do
     mode=644; case "$f" in rr-*) mode=755;; esac
     [ ! -L "$here/$f" ] && [ -f "$here/$f" ] && [ "$(stat -c '%u:%g:%a:%h' "$here/$f")" = "0:0:$mode:1" ] || exit 3
 done
-# No supplied provider yet: must independently establish live identity, native
+# Provider must independently establish live identity, native
 # installed version and trusted time on every invocation. Never source/eval it.
 facts(){
-    raw="$(timeout -s KILL 5 "$here/rr-update-facts")" || return 1
+    raw="$(timeout -s KILL 10 "$here/rr-update-facts")" || return 1
     [ "${#raw}" -le 160 ] || return 1
     printf '%s\n' "$raw" | grep -Eq '^(3\.12\.4 24\.10\.8|4\.6\.4 25\.12\.6) mediatek/filogic aarch64_cortex-a53 (apk|opkg) (0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})-r(0|[1-9][0-9]{0,3}) [0-9]{10} trusted-clock$' || return 1
     set -- $raw

@@ -1,0 +1,74 @@
+#!/bin/sh
+# Root-only, fixed local read queries. Owner must attest vendor profile and
+# independently verified time for this boot. Never infer trust from NTP process.
+set -efu
+[ "$#" -eq 0 ] && [ "$(id -u)" = 0 ] || exit 2
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+umask 077
+here=/usr/libexec/rr-diagnostics-v3/lab/update
+conf=/etc/rr-update
+protected=/tmp/rr-update-protected
+gid="$(id -g rrupdate)" || exit 3
+[ "$gid" -gt 0 ] || exit 3
+[ ! -L "$conf" ] && [ -d "$conf" ] && [ "$(stat -c '%u:%g:%a' "$conf")" = "0:$gid:750" ] || exit 3
+[ ! -L /tmp ] && [ "$(stat -c '%u:%a' /tmp)" = 0:1777 ] || exit 3
+[ ! -L "$protected" ] && [ -d "$protected" ] && [ "$(stat -c '%u:%g:%a' "$protected")" = 0:0:700 ] || exit 3
+file(){
+    [ ! -L "$1" ] && [ -f "$1" ] && [ "$(stat -c '%u:%g:%a:%h' "$1")" = 0:0:600:1 ] || return 1
+    n="$(stat -c '%s' "$1")"
+    [ "$n" -gt 0 ] && [ "$n" -le "$2" ]
+}
+# Owner pins observed board_name and revision, after verifying vendor firmware.
+file "$conf/profile" 256 || exit 3
+profile="$(cat "$conf/profile")"
+set -- $profile
+[ "$#" -eq 3 ] && [ "$profile" = "$*" ] && [ "$(wc -c <"$conf/profile")" -eq "$(printf '%s\n' "$profile" | wc -c)" ] || exit 3
+printf '%s\n' "$profile" | grep -Eq '^(3\.12\.4|4\.6\.4) [A-Za-z0-9,._+-]{1,96} [A-Za-z0-9._+-]{1,96}$' || exit 3
+fw="$1"; board="$2"; rev="$3"
+case "$fw" in 3.12.4) ow=24.10.8; manager=opkg;; 4.6.4) ow=25.12.6; manager=apk;; *) exit 3;; esac
+# Fixed output bound; no raw identity leaves this helper.
+[ ! -L "$here/facts-board.uc" ] && [ -f "$here/facts-board.uc" ] && [ "$(stat -c '%u:%g:%a:%h' "$here/facts-board.uc")" = 0:0:644:1 ] || exit 3
+live="$(timeout -s KILL 2 ubus -t 1 call system board)" || exit 3
+[ "${#live}" -le 4096 ] || exit 3
+printf '%s' "$live" | timeout -s KILL 2 ucode -- "$here/facts-board.uc" "$board" "$rev" "$ow" >/dev/null 2>&1 || exit 3
+[ "$(uname -m)" = aarch64 ] || exit 3
+case "$manager" in
+    opkg)
+        ! command -v apk >/dev/null 2>&1 || exit 3
+        v="$(timeout -s KILL 2 opkg list-installed rr-diagnostics-v3)" || exit 3
+        printf '%s\n' "$v" | grep -Eq '^rr-diagnostics-v3 - (0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})-r(0|[1-9][0-9]{0,3})$' || exit 3
+        set -- $v; [ "$#" -eq 3 ] && [ "$v" = "$*" ] || exit 3
+        version="$3"
+        ;;
+    apk)
+        ! command -v opkg >/dev/null 2>&1 || exit 3
+        v="$(timeout -s KILL 2 apk list -I rr-diagnostics-v3)" || exit 3
+        printf '%s\n' "$v" | grep -Eq '^rr-diagnostics-v3-(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})-r(0|[1-9][0-9]{0,3}) aarch64_cortex-a53( [ -~]*)?$' || exit 3
+        set -- $v; [ "$v" = "$*" ] && [ "$2" = aarch64_cortex-a53 ] || exit 3
+        version="${1#rr-diagnostics-v3-}"
+        ;;
+esac
+# Boot-scoped owner time attestation: boot UUID, trusted epoch, uptime seconds.
+# Deliberately expires after 24h; no persistent or automatic renewal.
+file "$protected/clock" 128 || exit 3
+anchor="$(cat "$protected/clock")"
+set -- $anchor
+[ "$#" -eq 3 ] && [ "$anchor" = "$*" ] && [ "$(wc -c <"$protected/clock")" -eq "$(printf '%s\n' "$anchor" | wc -c)" ] || exit 3
+printf '%s\n' "$anchor" | grep -Eq '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12} [1-4][0-9]{9} (0|[1-9][0-9]{0,8})$' || exit 3
+[ "$1" = "$(cat /proc/sys/kernel/random/boot_id)" ] || exit 3
+epoch="$2"; then="$3"
+[ "$epoch" -ge 1700000000 ] && [ "$epoch" -le 4102444800 ] || exit 3
+read -r up rest </proc/uptime
+up="${up%%.*}"
+printf '%s\n' "$up" | grep -Eq '^(0|[1-9][0-9]{0,8})$' || exit 3
+[ "$up" -ge "$then" ] || exit 3
+elapsed=$((up-then))
+[ "$elapsed" -le 86400 ] || exit 3
+now="$(date +%s)"
+printf '%s\n' "$now" | grep -Eq '^[1-4][0-9]{9}$' || exit 3
+[ "$now" -ge 1700000000 ] && [ "$now" -le 4102444800 ] || exit 3
+expected=$((epoch+elapsed))
+diff=$((now-expected))
+[ "$diff" -ge -5 ] && [ "$diff" -le 5 ] || exit 3
+printf '%s %s mediatek/filogic aarch64_cortex-a53 %s %s %s trusted-clock\n' "$fw" "$ow" "$manager" "$version" "$now"
