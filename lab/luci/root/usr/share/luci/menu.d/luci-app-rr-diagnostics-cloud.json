@@ -1,0 +1,15 @@
+{
+  "admin/status/rr-diagnostics-cloud": {
+    "title": "Cloud diagnostics",
+    "order": 87,
+    "action": {
+      "type": "view",
+      "path": "status/rr-diagnostics-cloud"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-rr-diagnostics-cloud"
+      ]
+    }
+  }
+}

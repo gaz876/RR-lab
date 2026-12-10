@@ -16,3 +16,13 @@ rr_cache_enabled() {
     [ "$(stat -c '%u:%g:%a:%h:%s' "$marker" 2>/dev/null)" = "0:$group:640:1:2" ] || return 1
     [ "$(cat "$marker" 2>/dev/null)" = 1 ] || return 1
 }
+
+# Separate persistent cloud consent. Both local and cloud permission required.
+rr_cloud_enabled() {
+    rr_cache_enabled || return 1
+    [ ! -e /etc/rr-diagnostics/.v3-cloud-next ] && [ ! -L /etc/rr-diagnostics/.v3-cloud-next ] || return 1
+    cloud=/etc/rr-diagnostics/v3-cloud-enabled
+    [ ! -L "$cloud" ] && [ -f "$cloud" ] || return 1
+    [ "$(stat -c '%u:%g:%a:%h:%s' "$cloud" 2>/dev/null)" = "0:$group:640:1:2" ] || return 1
+    [ "$(cat "$cloud" 2>/dev/null)" = 1 ] || return 1
+}

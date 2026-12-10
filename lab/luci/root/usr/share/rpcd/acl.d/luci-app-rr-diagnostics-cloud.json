@@ -1,0 +1,19 @@
+{
+  "luci-app-rr-diagnostics-cloud": {
+    "description": "Control cloud diagnostic consent only",
+    "read": {
+      "ubus": {
+        "rr.diagnostics.cloud": [
+          "status"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "rr.diagnostics.cloud": [
+          "set"
+        ]
+      }
+    }
+  }
+}
