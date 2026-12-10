@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory(prefix="rr-life-") as raw:
     bin=d/"bin";bin.mkdir();(bin/"ucode").symlink_to(os.environ["RR_UCODE"])
     def patch(s):
         return s.replace("/usr/libexec/rr-diagnostics-v3",str(base)).replace("/etc/rr-diagnostics",str(conf)).replace("/tmp/rr-diagnostics-view",str(cache)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin")
-    for name in ["unified-loop.sh","cache-policy.sh","publish.sh","publish.uc","unified-tick.sh"]:
+    for name in ["unified-loop.sh","cache-policy.sh","publish.sh","publish.uc","unified-tick.sh","history-append.sh","history-append.uc"]:
         p=here/name;p.write_text(patch((ROOT/name).read_text()));p.chmod(0o644)
     helper=here/"drop-privileges";helper.write_text("fixture\n");helper.chmod(0o755)
     marker=conf/"v3-enabled"
@@ -45,6 +45,7 @@ start_service "$@"
     (cache/".tick-lock").mkdir();start(1);(cache/".tick-lock").rmdir()
     helper.chmod(0o4755);start(1);helper.chmod(0o755)
     (here/"publish.uc").chmod(0o666);start(1);(here/"publish.uc").chmod(0o644)
+    (here/"history-append.uc").chmod(0o666);start(1);(here/"history-append.uc").chmod(0o644)
     cache.chmod(0o777);start(1);cache.chmod(0o700)
     print("v3 inert init registration and unsafe prerequisite rejection PASS")
 

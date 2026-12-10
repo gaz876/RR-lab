@@ -114,7 +114,7 @@ jobs:
           test "${#output[@]}" -eq 1
           test -s "${output[0]}"
           grep -qx 'PKG_VERSION:=0.1.0' package/rr-diagnostics-v3/Makefile
-          grep -qx 'PKG_RELEASE:=1' package/rr-diagnostics-v3/Makefile
+          grep -qx 'PKG_RELEASE:=2' package/rr-diagnostics-v3/Makefile
           sha256sum "${output[0]}"
           ls -l "${output[0]}"
           mkdir -p "$RUNNER_TEMP/package-artifact"
@@ -139,7 +139,7 @@ jobs:
             mkdir -p "$root/usr/lib/opkg" "$root/etc"
             : > "$lab/opkg.conf"
             # Dependency metadata fixtures only; no real dependency installation.
-            for dep in libc curl ca-bundle ucode ucode-mod-fs ubus; do
+            for dep in libc curl libcurl ca-bundle ucode ucode-mod-fs ubus; do
               printf 'Package: %s\nVersion: 999.0\nArchitecture: all\nStatus: install ok installed\n\n' "$dep"
             done > "$root/usr/lib/opkg/status"
             export IPKG_NO_SCRIPT=1 IPKG_INSTROOT="$root" TMPDIR="$root/tmp"
@@ -151,7 +151,7 @@ jobs:
             : > "$root/etc/apk/repositories"
             fixtures=()
             # Unsigned synthetic dependency packages, confined to this lab root.
-            for dep in libc curl ca-bundle ucode ucode-mod-fs ubus; do
+            for dep in libc curl libcurl ca-bundle ucode ucode-mod-fs ubus; do
               mkdir -p "$lab/$dep/usr/share/lab-fixtures"
               printf '%s\n' "$dep" > "$lab/$dep/usr/share/lab-fixtures/$dep"
               "$host/apk" mkpkg --info "name:$dep" --info 'version:999.0-r0' --info 'arch:noarch' --files "$lab/$dep" --output "$lab/$dep.apk"
@@ -162,7 +162,7 @@ jobs:
             "${manager[@]}" add --usermode --initdb "${fixtures[@]}" "$package"
           fi
           base="$root/usr/libexec/rr-diagnostics-v3"
-          for path in src/sample.sh src/inventory.sh lab/services/collect.sh lab/services/status.uc lab/snapshot/collect.sh lab/snapshot/encode.uc lab/network/collect.sh lab/network/status.uc lab/network/listeners.sh lab/snapshot-v3/collect.sh lab/snapshot-v3/encode.uc lab/snapshot-v3/send-snapshot.sh lab/luci/cache-policy.sh lab/luci/collect-unprivileged.sh lab/luci/publish.sh lab/luci/publish.uc lab/luci/unified-tick.sh lab/luci/unified-loop.sh lab/luci/rr-diagnostics-v3.init lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.control lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.cloud lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics.json lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics.json lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-control.json lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-control.json lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-cloud.json lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-cloud.json lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics.js lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-control.js lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-cloud.js; do
+          for path in src/sample.sh src/inventory.sh lab/services/collect.sh lab/services/status.uc lab/snapshot/collect.sh lab/snapshot/encode.uc lab/network/collect.sh lab/network/status.uc lab/network/listeners.sh lab/snapshot-v3/collect.sh lab/snapshot-v3/encode.uc lab/snapshot-v3/send-snapshot.sh lab/luci/cache-policy.sh lab/luci/collect-unprivileged.sh lab/luci/publish.sh lab/luci/publish.uc lab/luci/history-append.sh lab/luci/history-append.uc lab/luci/unified-tick.sh lab/luci/unified-loop.sh lab/luci/rr-diagnostics-v3.init lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.control lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.cloud lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics.json lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics.json lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-control.json lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-control.json lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-cloud.json lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-cloud.json lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics.js lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-control.js lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-cloud.js; do
             test "$(stat -c '%a' "$base/$path")" = 644
             cmp "$GITHUB_WORKSPACE/$path" "$base/$path"
             case "$path" in *.sh|*.init) sh -n "$base/$path";; esac
@@ -171,7 +171,14 @@ jobs:
           test "$(stat -c '%a' "$helper")" = 755
           readelf -h "$helper" | grep -Eq 'Machine:.*AArch64'
           readelf -l "$helper" | grep -F 'ld-musl-aarch64.so.1'
-          test "$(find "$base" -type f | wc -l)" -eq 32
+          fetch="$base/lab/update/rr-fetch"
+          test "$(stat -c '%a' "$fetch")" = 755
+          readelf -h "$fetch" | grep -Eq 'Machine:.*AArch64'
+          readelf -l "$fetch" | grep -F 'ld-musl-aarch64.so.1'
+          readelf -d "$fetch" | grep -E 'NEEDED.*libcurl\.so'
+          strings "$fetch" > "$lab/fetch.strings"
+          if grep -Eq 'RR_TEST_CA|RR_TEST_PORT' "$lab/fetch.strings"; then exit 1; fi
+          test "$(find "$base" -type f | wc -l)" -eq 35
           test ! -x "$base/lab/luci/rr-diagnostics-v3.init"
           test ! -e "$root/usr/share/rpcd/ucode/rr.diagnostics"
           test ! -e "$root/www/luci-static/resources/view/status/rr-diagnostics.js"
@@ -197,7 +204,7 @@ jobs:
       - name: Retain verified lab package for offline inspection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: rr-diagnostics-v3-0.1.0-1-${{ matrix.version }}-${{ matrix.extension }}
+          name: rr-diagnostics-v3-0.1.0-2-${{ matrix.version }}-${{ matrix.extension }}
           path: ${{ runner.temp }}/package-artifact/
           if-no-files-found: error
           retention-days: 7

@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rr-diagnostics-v3
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
 include $(INCLUDE_DIR)/package.mk
@@ -11,17 +11,19 @@ define Package/rr-diagnostics-v3
   SECTION:=utils
   CATEGORY:=Utilities
   TITLE:=Inert local and cloud diagnostics v3 candidate
-  DEPENDS:=+libc +curl +ca-bundle +ucode +ucode-mod-fs +ubus
+  DEPENDS:=+libc +curl +libcurl +ca-bundle +ucode +ucode-mod-fs +ubus
 endef
 
 define Package/rr-diagnostics-v3/description
-  Architecture-specific native helper and inactive diagnostic and LuCI templates.
+  Architecture-specific native helpers, inactive diagnostics and update transport.
+  The transport is not an updater or installer.
   No automatic activation, account creation or configuration.
 endef
 
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
 	$(CP) ./lab/luci/drop-privileges.c $(PKG_BUILD_DIR)/
+	$(CP) ./lab/update/rr-fetch.c $(PKG_BUILD_DIR)/
 endef
 
 define Build/Configure
@@ -29,6 +31,7 @@ endef
 
 define Build/Compile
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/drop-privileges.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/drop-privileges
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-fetch.c $(TARGET_LDFLAGS) -lcurl -o $(PKG_BUILD_DIR)/rr-fetch
 endef
 
 # Everything including LuCI/rpcd/init templates stays under libexec until owner approval.
@@ -39,6 +42,7 @@ define Package/rr-diagnostics-v3/install
 	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/network
 	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3
 	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/luci
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/update
 	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/ucode
 	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/acl.d
 	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/luci/menu.d
@@ -74,6 +78,9 @@ define Package/rr-diagnostics-v3/install
 	$(INSTALL_DATA) ./lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics.js $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics.js
 	$(INSTALL_DATA) ./lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-control.js $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-control.js
 	$(INSTALL_DATA) ./lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-cloud.js $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-cloud.js
+	$(INSTALL_DATA) ./lab/luci/history-append.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/history-append.sh
+	$(INSTALL_DATA) ./lab/luci/history-append.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/history-append.uc
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-fetch $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-fetch
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/drop-privileges $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/drop-privileges
 endef
 

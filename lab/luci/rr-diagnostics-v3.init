@@ -27,7 +27,7 @@ start_service() {
     for dir in "$base" "$base/lab" "$base/lab/luci"; do
         [ ! -L "$dir" ] && [ -d "$dir" ] && [ "$(stat -c '%u:%a' "$dir")" = "0:755" ] || return 1
     done
-    for file in unified-loop.sh unified-tick.sh cache-policy.sh publish.sh publish.uc drop-privileges; do
+    for file in unified-loop.sh unified-tick.sh cache-policy.sh publish.sh publish.uc history-append.sh history-append.uc drop-privileges; do
         mode=644
         [ "$file" != drop-privileges ] || mode=755
         [ ! -L "$base/lab/luci/$file" ] && [ -f "$base/lab/luci/$file" ] || return 1
