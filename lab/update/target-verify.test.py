@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix="rr-target-verify-") as raw:
         subprocess.run([str(bin/"usign"),"-G","-p",str(secrets/(n+".pub")),"-s",str(secrets/(n+".key"))],check=True,capture_output=True,timeout=5)
     pub=conf/"trusted.pub";shutil.copyfile(secrets/"trusted.pub",pub);os.chown(pub,0,u.pw_gid);pub.chmod(0o640)
     shutil.copyfile(ROOT/"manifest.uc",here/"manifest.uc")
-    (here/"verify-manifest.sh").write_text((ROOT/"verify-manifest.sh").read_text().replace("/etc/rr-update",str(conf)).replace("/tmp/rr-update-verify",str(source)).replace("rrupdate","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin"))
+    (here/"verify-manifest.sh").write_text((ROOT/"verify-manifest.sh").read_text().replace("/etc/rr-update",str(conf)).replace("/tmp/rr-update-work/.incoming",str(source)).replace("rrupdate","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin"))
     def put(name,b):
         p=source/name
         if p.is_symlink():p.unlink()

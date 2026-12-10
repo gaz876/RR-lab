@@ -12,7 +12,7 @@ gid="$(id -g rrupdate)" || exit 2
 [ "$uid" -gt 0 ] && [ "$gid" -gt 0 ] && [ "$(id -u)" = "$uid" ] && [ "$(id -g)" = "$gid" ] || exit 2
 here="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
 conf=/etc/rr-update
-source=/tmp/rr-update-verify
+source=/tmp/rr-update-work/.incoming
 key="$conf/trusted.pub"
 for c in stat mktemp usign ucode timeout cat wc; do command -v "$c" >/dev/null 2>&1 || exit 3; done
 [ ! -L "$conf" ] && [ -d "$conf" ] && [ "$(stat -c '%u:%g:%a' "$conf")" = "0:$gid:750" ] || exit 3
