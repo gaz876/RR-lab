@@ -10,11 +10,13 @@
 #include <grp.h>
 #include <limits.h>
 #include <stdlib.h>
+#include <string.h>
 
 int main(int argc, char **argv)
 {
-    (void)argv;
-    if (argc != 1 || getuid() != 0 || geteuid() != 0) return 2;
+    if (getuid() != 0 || geteuid() != 0) return 2;
+    int send = argc == 2 && strcmp(argv[1], "--send-snapshot") == 0;
+    if (argc != 1 && !send) return 2;
     struct passwd *pw = getpwnam("rrdiag");
     if (!pw || pw->pw_uid == 0 || pw->pw_gid == 0) return 3;
     uid_t uid = pw->pw_uid;
@@ -36,6 +38,8 @@ int main(int argc, char **argv)
     for (rlim_t fd=3;fd<lim.rlim_max;fd++) close((int)fd);
     char *const args[] = {"/bin/sh","/usr/libexec/rr-diagnostics-v3/lab/luci/collect-unprivileged.sh",NULL};
     char *const env[] = {"PATH=/usr/sbin:/usr/bin:/sbin:/bin","LC_ALL=C","HOME=/tmp",NULL};
-    execve(args[0],args,env);
+    char *const transport[] = {"/bin/sh","/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3/send-snapshot.sh","--snapshot",NULL};
+    if (send) execve(transport[0],transport,env);
+    else execve(args[0],args,env);
     return 3;
 }

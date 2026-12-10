@@ -58,6 +58,9 @@ jobs:
           sh -n lab/luci/collect-unprivileged.sh
           sh -n lab/luci/cache-tick.sh
           sh -n lab/luci/cache-loop.sh
+          sh -n lab/luci/unified-tick.sh
+          sh -n lab/luci/unified-loop.sh
+          sh -n lab/snapshot-v3/send-snapshot.sh
           sh -n lab/snapshot-v3/collect.sh
           sh -n lab/snapshot-v3/send.sh
           sh -n lab/snapshot-v3/managed-send.sh
@@ -80,6 +83,7 @@ jobs:
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/cache.test.py
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/control.test.py
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/cloud.test.py
+          sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/unified.test.py
       - name: Test opt-in DNS and HTTPS probes (loopback only)
         run: RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/network/probe.test.py
       - name: Test real curl and loopback TLS (one matrix job)
