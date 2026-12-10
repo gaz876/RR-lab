@@ -30,3 +30,4 @@ jobs:
           export RR_USIGN="$RUNNER_TEMP/usign/usign"
           python3 lab/update/contract.test.py
           python3 lab/update/download.test.py
+          python3 lab/update/state.test.py
