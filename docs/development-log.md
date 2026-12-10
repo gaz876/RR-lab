@@ -238,3 +238,8 @@ Return to integrated deliverable; defer further installer hardening until device
 ## First read-only LuCI pilot
 
 Local pilot host 48599385646 PASS; exact integrated SDK cycle 48597333981 PASS APK/IPK. New owner-run lab/pilot/luci-pilot.sh checks local-only consent and sample metadata, fixed four source/destination paths and safe parents, preflights all collisions, publishes via same-directory no-replace hard link, verifies exact bytes. No RPC reload or start, no writable RPC, network, updater or cloud. Partial activation requires local review, no automated deletion or power-loss durability claim. Host fixture uses actual packaged template bytes and disposable paths; target LuCI/rpcd access still unverified. Next local scheduler boot cache recreation and device verification. CI pending. No router/cloud changes.
+
+
+## Local diagnostics scheduler and reboot pilot
+
+LuCI pilot 48600547158 PASS, r4 SDK 48599384498 PASS. Add local-loop.sh and owner-installed rr-diagnostics-v3.local.init candidate using existing r4 tick, fixed local-only mode, separate boot cache recreation, policy checks, sequential collection and graceful TERM drain. Successful tick then 60 s pause, failure 120 s, disabled policy 15 s. No persistent history yet, no cloud or automatic updates, no default enable/respawn, no package changes. Root fixture simulates cache loss/recreation and actual shell child drain with mock tick; physical Routerich procd/boot/ACL still unverified. Docs updated, CI pending. Next verify actual local bundle, then Cloudflare report delivery and active DNS/Internet probes. No router/cloud changes.

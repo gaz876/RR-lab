@@ -43,5 +43,8 @@ jobs:
           sudo python3 lab/install-review/local-pilot.test.py
           sh -n lab/pilot/luci-pilot.sh
           sudo python3 lab/install-review/luci-pilot.test.py
+          sh -n lab/pilot/local-loop.sh
+          sh -n lab/pilot/rr-diagnostics-v3.local.init
+          sudo python3 lab/install-review/local-loop.test.py
           python3 lab/install-review/recovery-review.test.py
           RR_USIGN="$RUNNER_TEMP/rr-usign/usign" python3 lab/install-review/supervisor-fixture.test.py
