@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Root harness on ephemeral CI only; real su to nobody, synthetic collector."""
+"""Root harness on ephemeral CI only; real native privilege drop to nobody, synthetic collector."""
 import json, os, pathlib, pwd, shutil, subprocess, tempfile
 ROOT=pathlib.Path(__file__).resolve().parent
 assert os.geteuid()==0
@@ -21,6 +21,12 @@ with tempfile.TemporaryDirectory(prefix="rr-cache-fixture-") as raw:
     for name in ["cache-policy.sh","collect-unprivileged.sh","cache-tick.sh","publish.sh","publish.uc","cache-loop.sh"]:
         text=(ROOT/name).read_text().replace("/usr/libexec/rr-diagnostics-v3/lab/luci",str(here)).replace("/tmp/rr-diagnostics-view",str(cache)).replace("/etc/rr-diagnostics",str(config)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin")
         (here/name).write_text(text)
+    # Build the actual helper; fixture changes fixed path and dedicated account only.
+    source=(ROOT/'drop-privileges.c').read_text().replace('/usr/libexec/rr-diagnostics-v3/lab/luci',str(here)).replace('getpwnam("rrdiag")','getpwnam("nobody")').replace('getgrnam("rrdiag")','getgrnam("'+__import__('grp').getgrgid(user.pw_gid).gr_name+'")')
+    c=d/'drop.c';c.write_text(source)
+    helper=here/'drop-privileges'
+    subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-O2',str(c),'-o',str(helper)],check=True)
+    helper.chmod(0o755)
     collector=d/"lab"/"snapshot-v3"/"collect.sh"
     collector.write_text("#!/bin/sh\n[ \"$(id -u)\" = "+str(user.pw_uid)+" ] || exit 99\n[ \"$(id -g)\" = "+str(user.pw_gid)+" ] || exit 98\nprintf '%s\\n' '"+json.dumps(snapshot)+"'\n")
     dst=cache/"snapshot.json"
@@ -28,9 +34,12 @@ with tempfile.TemporaryDirectory(prefix="rr-cache-fixture-") as raw:
         r=subprocess.run(["sh",str(here/"cache-tick.sh")],capture_output=True,timeout=12)
         assert r.returncode==expect,(r.returncode,expect,r.stdout,r.stderr)
         assert not r.stdout
+    # Helper accepts no user-supplied arguments, and direct root collector invocation is refused.
+    assert subprocess.run([str(helper),"extra"],capture_output=True,timeout=3).returncode==2
     # Direct root invocation must never run the collector.
     r=subprocess.run(["sh",str(here/"collect-unprivileged.sh")],capture_output=True,timeout=3)
     assert r.returncode==3 and not r.stdout
+    helper.chmod(0o4755);tick(3);assert not dst.exists();helper.chmod(0o755)
     tick(0);assert json.loads(dst.read_text())==snapshot
     assert dst.stat().st_uid==0 and dst.stat().st_mode&0o777==0o600
     before=dst.stat().st_ino

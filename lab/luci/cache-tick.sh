@@ -10,7 +10,7 @@ here=/usr/libexec/rr-diagnostics-v3/lab/luci
 dir=/tmp/rr-diagnostics-view
 . "$here/cache-policy.sh"
 rr_cache_enabled || exit 2
-for cmd in su timeout stat mktemp mkdir rmdir rm wc; do command -v "$cmd" >/dev/null 2>&1 || exit 3; done
+for cmd in timeout stat mktemp mkdir rmdir rm wc; do command -v "$cmd" >/dev/null 2>&1 || exit 3; done
 [ ! -L /tmp ] && [ "$(stat -c '%u:%a' /tmp)" = "0:1777" ] || exit 3
 [ ! -L "$dir" ] && [ -d "$dir" ] && [ "$(stat -c '%u:%a' "$dir")" = "0:700" ] || exit 3
 uid="$(id -u rrdiag)" || exit 3
@@ -23,9 +23,11 @@ cleanup() { [ -z "$tmp" ] || rm -f "$tmp"; rmdir "$lock" 2>/dev/null || :; }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 tmp="$(mktemp "$dir/.collect.XXXXXX")" || exit 3
-# Fixed command, no user-controlled shell text; root opens only its private file.
-# The child verifies its actual non-root UID/GID and policy before any collection.
-if ! (ulimit -f 8; timeout -s KILL 78 su -s /bin/sh -c 'exec /bin/sh /usr/libexec/rr-diagnostics-v3/lab/luci/collect-unprivileged.sh' rrdiag) >"$tmp" 2>/dev/null; then exit 3; fi
+[ ! -L "$here/drop-privileges" ] && [ -f "$here/drop-privileges" ] && [ -x "$here/drop-privileges" ] || exit 3
+[ "$(stat -c '%u:%a:%h' "$here/drop-privileges")" = "0:755:1" ] || exit 3
+# Fixed native helper clears groups and drops real/effective/saved IDs.
+# Root opens only its private capture file. No SUID or arbitrary exec.
+if ! (ulimit -f 8; timeout -s KILL 78 "$here/drop-privileges") >"$tmp" 2>/dev/null; then exit 3; fi
 size="$(wc -c <"$tmp")"
 [ "$size" -gt 0 ] && [ "$size" -le 2049 ] || exit 3
 rr_cache_enabled || exit 2
