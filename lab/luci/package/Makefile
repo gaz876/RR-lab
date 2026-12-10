@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rr-diagnostics-v3
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=2
+PKG_RELEASE:=3
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
 include $(INCLUDE_DIR)/package.mk
@@ -11,12 +11,12 @@ define Package/rr-diagnostics-v3
   SECTION:=utils
   CATEGORY:=Utilities
   TITLE:=Inert local and cloud diagnostics v3 candidate
-  DEPENDS:=+libc +curl +libcurl +ca-bundle +ucode +ucode-mod-fs +ubus
+  DEPENDS:=+libc +curl +libcurl +ca-bundle +ucode +ucode-mod-fs +ubus +usign
 endef
 
 define Package/rr-diagnostics-v3/description
-  Architecture-specific native helpers, inactive diagnostics and update transport.
-  The transport is not an updater or installer.
+  Architecture-specific native helpers, inactive diagnostics and signed update staging.
+  No native package installer or service activation.
   No automatic activation, account creation or configuration.
 endef
 
@@ -24,6 +24,12 @@ define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
 	$(CP) ./lab/luci/drop-privileges.c $(PKG_BUILD_DIR)/
 	$(CP) ./lab/update/rr-fetch.c $(PKG_BUILD_DIR)/
+	$(CP) ./lab/update/rr-protect.c $(PKG_BUILD_DIR)/
+	$(CP) ./lab/update/rr-state-sync.c $(PKG_BUILD_DIR)/
+	$(CP) ./lab/update/rr-update-drop.c $(PKG_BUILD_DIR)/
+	$(CP) ./lab/update/rr-update-boot.c $(PKG_BUILD_DIR)/
+	$(CP) ./lab/update/rr-update-policy.c $(PKG_BUILD_DIR)/
+	$(CP) ./lab/update/rr-time-fetch.c $(PKG_BUILD_DIR)/
 endef
 
 define Build/Configure
@@ -32,6 +38,12 @@ endef
 define Build/Compile
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/drop-privileges.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/drop-privileges
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-fetch.c $(TARGET_LDFLAGS) -lcurl -o $(PKG_BUILD_DIR)/rr-fetch
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-protect.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/rr-protect
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-state-sync.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/rr-state-sync
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-update-drop.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/rr-update-drop
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-update-boot.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/rr-update-boot
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-update-policy.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/rr-update-policy
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-time-fetch.c $(TARGET_LDFLAGS) -lcurl -o $(PKG_BUILD_DIR)/rr-time-fetch
 endef
 
 # Everything including LuCI/rpcd/init templates stays under libexec until owner approval.
@@ -82,6 +94,33 @@ define Package/rr-diagnostics-v3/install
 	$(INSTALL_DATA) ./lab/luci/history-append.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/history-append.uc
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-fetch $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-fetch
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/drop-privileges $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/drop-privileges
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/update/luci/root/usr/share/rpcd/ucode
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/update/luci/root/usr/share/rpcd/acl.d
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/update/luci/root/usr/share/luci/menu.d
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/update/luci/root/www/luci-static/resources/view/status
+	$(INSTALL_DATA) ./lab/update/acquire.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/update/acquire.sh
+	$(INSTALL_DATA) ./lab/update/protect.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/update/protect.sh
+	$(INSTALL_DATA) ./lab/update/recover.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/update/recover.sh
+	$(INSTALL_DATA) ./lab/update/verify-manifest.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/update/verify-manifest.sh
+	$(INSTALL_DATA) ./lab/update/manifest.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/update/manifest.uc
+	$(INSTALL_DATA) ./lab/update/discover.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/update/discover.uc
+	$(INSTALL_DATA) ./lab/update/facts-board.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/update/facts-board.uc
+	$(INSTALL_DATA) ./lab/update/update-loop.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/update/update-loop.sh
+	$(INSTALL_DATA) ./lab/update/update-tick.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/update/update-tick.sh
+	$(INSTALL_DATA) ./lab/update/rr-update.init $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-update.init
+	$(INSTALL_DATA) ./lab/update/rr-time-anchor.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-time-anchor.sh
+	$(INSTALL_DATA) ./lab/update/rr-time-refresh.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-time-refresh.sh
+	$(INSTALL_DATA) ./lab/update/luci/root/usr/share/rpcd/ucode/rr.update.control $(1)/usr/libexec/rr-diagnostics-v3/lab/update/luci/root/usr/share/rpcd/ucode/rr.update.control
+	$(INSTALL_DATA) ./lab/update/luci/root/usr/share/rpcd/acl.d/luci-app-rr-update-control.json $(1)/usr/libexec/rr-diagnostics-v3/lab/update/luci/root/usr/share/rpcd/acl.d/luci-app-rr-update-control.json
+	$(INSTALL_DATA) ./lab/update/luci/root/usr/share/luci/menu.d/luci-app-rr-update-control.json $(1)/usr/libexec/rr-diagnostics-v3/lab/update/luci/root/usr/share/luci/menu.d/luci-app-rr-update-control.json
+	$(INSTALL_DATA) ./lab/update/luci/root/www/luci-static/resources/view/status/rr-update-control.js $(1)/usr/libexec/rr-diagnostics-v3/lab/update/luci/root/www/luci-static/resources/view/status/rr-update-control.js
+	$(INSTALL_BIN) ./lab/update/rr-update-facts $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-update-facts
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-protect $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-protect
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-state-sync $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-state-sync
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-update-drop $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-update-drop
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-update-boot $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-update-boot
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-update-policy $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-update-policy
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-time-fetch $(1)/usr/libexec/rr-diagnostics-v3/lab/update/rr-time-fetch
 endef
 
 $(eval $(call BuildPackage,rr-diagnostics-v3))
