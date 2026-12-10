@@ -19,13 +19,18 @@ with tempfile.TemporaryDirectory(prefix="rr-observe-fixture-") as raw:
     # ubus -t 1 call service list <json> is six args.
     ub.write_text(ub.read_text().replace('"$#" = 7','"$#" = 6').replace('"$7"','"$6"'));ub.chmod(0o755)
     source=(src/"observe-quiescence.sh").read_text()
+    # Replace fixed production /tmp references before inserting fixture paths.
+    source=source.replace("/tmp",str(tmp))
     source=source.replace("/usr/libexec/rr-install-supervisor",str(here)).replace("for dir in /usr /usr/libexec",f"for dir in {usr} {lib}")
-    source=source.replace("/tmp",str(tmp)).replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(mock)+":/usr/sbin:/usr/bin:/sbin:/bin")
+    source=source.replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(mock)+":/usr/sbin:/usr/bin:/sbin:/bin")
     exe=d/"observe.sh";exe.write_text(source)
     token="a"*64
     def run(rc,*args):
         r=subprocess.run(["/bin/sh",str(exe),*(args or (token,))],capture_output=True,timeout=10)
-        assert r.returncode==rc,(r.returncode,rc,r.stderr,r.stdout)
+        if r.returncode!=rc:
+            # Trace only synthetic paths and data; never repeat a live operation.
+            trace=subprocess.run(["/bin/sh","-x",str(exe),*(args or (token,))],capture_output=True,timeout=10)
+            raise AssertionError((r.returncode,rc,r.stderr,r.stdout,trace.stderr[-8000:]))
         assert r.stdout==(b'{"state":"observed_quiescent"}\n' if rc==0 else b"")
         assert not list((tmp/"rr-update-protected").glob(".observe.*"))
     def responses(u=b"{}",v=b"{}"):
