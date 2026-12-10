@@ -136,11 +136,13 @@ jobs:
           test -f "$package"
           if [ "$EXTENSION" = ipk ]; then
             test -x "$host/opkg"
-            mkdir -p "$root/usr/lib/opkg" "$root/etc"
+            mkdir -p "$root/usr/lib/opkg/info" "$root/etc"
             : > "$lab/opkg.conf"
+            # SDK emits ABI-qualified libcurl4 (upstream libcurl ABI_VERSION:=4).
             # Dependency metadata fixtures only; no real dependency installation.
-            for dep in libc curl libcurl ca-bundle ucode ucode-mod-fs ubus; do
+            for dep in libc curl libcurl4 ca-bundle ucode ucode-mod-fs ubus; do
               printf 'Package: %s\nVersion: 999.0\nArchitecture: all\nStatus: install ok installed\n\n' "$dep"
+              : > "$root/usr/lib/opkg/info/$dep.list"
             done > "$root/usr/lib/opkg/status"
             export IPKG_NO_SCRIPT=1 IPKG_INSTROOT="$root" TMPDIR="$root/tmp"
             manager=(/usr/bin/fakeroot "$host/opkg" -f "$lab/opkg.conf" --offline-root "$root" --force-postinstall --add-dest root:/ --add-arch all:100 --add-arch aarch64_cortex-a53:200)
@@ -151,7 +153,7 @@ jobs:
             : > "$root/etc/apk/repositories"
             fixtures=()
             # Unsigned synthetic dependency packages, confined to this lab root.
-            for dep in libc curl libcurl ca-bundle ucode ucode-mod-fs ubus; do
+            for dep in libc curl libcurl4 ca-bundle ucode ucode-mod-fs ubus; do
               mkdir -p "$lab/$dep/usr/share/lab-fixtures"
               printf '%s\n' "$dep" > "$lab/$dep/usr/share/lab-fixtures/$dep"
               "$host/apk" mkpkg --info "name:$dep" --info 'version:999.0-r0' --info 'arch:noarch' --files "$lab/$dep" --output "$lab/$dep.apk"
