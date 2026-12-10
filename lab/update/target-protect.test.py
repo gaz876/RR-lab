@@ -125,5 +125,10 @@ with tempfile.TemporaryDirectory(prefix="rr-protect-test-") as raw:
         baseline(fw);args,payload=prepare(fw);run(args)
         expired=args.copy();expired[8]=str(now+86400)
         recover(expired,3)
+        # Verify the exact ownership/mode/link-count check does not regress.
+        hard=store/"floor-hardlink";os.link(store/"floor",hard)
+        recover(args,3);hard.unlink()
+        (store/"floor").chmod(0o644);recover(args,3);(store/"floor").chmod(0o600)
+        recover(args)
         (store/"floor").unlink();recover(args,3)
     print("RR-11 root durable recovery, prepared/committed interruption states and refusal PASS")
