@@ -59,6 +59,7 @@ jobs:
           sh -n lab/luci/cache-tick.sh
           sh -n lab/luci/cache-loop.sh
           sh -n lab/luci/unified-tick.sh
+          sh -n lab/luci/history-append.sh
           sh -n lab/luci/unified-loop.sh
           sh -n lab/luci/rr-diagnostics-v3.init
           sh -n lab/snapshot-v3/send-snapshot.sh
@@ -85,6 +86,7 @@ jobs:
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/control.test.py
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/cloud.test.py
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/unified.test.py
+          sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/history.test.py
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/lifecycle.test.py
           sudo python3 lab/luci/activation-plan.test.py
           sudo python3 lab/luci/activation-transaction.test.py

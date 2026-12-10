@@ -33,6 +33,11 @@ size="$(wc -c <"$tmp")"
 [ "$size" -gt 0 ] && [ "$size" -le 2049 ] || exit 3
 rr_cache_enabled || exit 2
 /bin/sh "$here/publish.sh" --publish <"$tmp" || exit 3
+# Best-effort bounded local RAM history, independent of cloud permissions/failure.
+# Failure must never block the fresh cache or transport.
+if [ -f "$here/history-append.sh" ]; then
+    /bin/sh "$here/history-append.sh" <"$dir/snapshot.json" >/dev/null 2>/dev/null || :
+fi
 # The exact canonical bytes in the trusted root-owned cache are used for transport.
 # Do not publish a second snapshot or rerun collection on network failures.
 [ "$mode" = "--allow-cloud" ] || exit 0

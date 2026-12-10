@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory(prefix="rr-unified-") as raw:
         p=cfg/name;p.write_text(value);os.chown(p,0,u.pw_gid);p.chmod(0o640)
     put("v3-enabled","1\n");put("v3-cloud-enabled","1\n")
     put("v3-endpoint","https://telemetry.invalid/v3/telemetry\n");put("v3-token","0"*64+"\n")
-    for name in ["cache-policy.sh","collect-unprivileged.sh","unified-tick.sh","publish.sh","publish.uc","unified-loop.sh"]:
+    for name in ["cache-policy.sh","collect-unprivileged.sh","unified-tick.sh","publish.sh","publish.uc","history-append.sh","history-append.uc","unified-loop.sh"]:
         text=(ROOT/name).read_text().replace("/usr/libexec/rr-diagnostics-v3/lab/luci",str(here)).replace("/tmp/rr-diagnostics-view",str(cache)).replace("/etc/rr-diagnostics",str(cfg)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin")
         (here/name).write_text(text)
     (sv/"send-snapshot.sh").write_text((ROOT.parent/"snapshot-v3/send-snapshot.sh").read_text().replace("/etc/rr-diagnostics",str(cfg)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin"))
@@ -45,4 +45,6 @@ with tempfile.TemporaryDirectory(prefix="rr-unified-") as raw:
     assert json.loads((cache/"snapshot.json").read_text())==snap
     put("v3-cloud-enabled","0\n");tick("--allow-cloud",0);assert count.read_text()=="xxxx" and len(sent.read_text().splitlines())==2
     put("v3-enabled","0\n");tick("--allow-cloud",2);assert count.read_text()=="xxxx"
+    history=json.loads((cache/"history.json").read_text())
+    assert len(history["samples"])==4 and all(r["snapshot"]==snap for r in history["samples"])
     print("unified single collection, identical cache/transport bytes and local cache on cloud failure PASS")
