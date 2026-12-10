@@ -33,5 +33,6 @@ jobs:
           sudo python3 lab/install-review/native-install-journal.test.py
           python3 lab/install-review/cgroup-events.test.py
           sudo python3 lab/install-review/cgroup-capability.test.py
+          sudo python3 lab/install-review/cgroup-enrollment.test.py
           python3 lab/install-review/recovery-review.test.py
           RR_USIGN="$RUNNER_TEMP/rr-usign/usign" python3 lab/install-review/supervisor-fixture.test.py
