@@ -15,10 +15,13 @@ with tempfile.TemporaryDirectory(prefix="rr-install-gate-") as raw:
     def run(expect,*args,**kw):
         r=subprocess.run([str(exe),*args],capture_output=True,timeout=4,**kw)
         assert r.returncode==expect,(r.returncode,expect,r.stderr)
-    run(2,"--clear");run(2,"--hold",user=u.pw_uid,group=u.pw_gid,extra_groups=[])
-    run(0,"--hold")
+    token="a"*64; other="b"*64
+    run(2,"--clear",token);run(2,"--hold");run(2,"--hold","0"*64);run(2,"--hold","A"*64)
+    run(2,"--hold",token,user=u.pw_uid,group=u.pw_gid,extra_groups=[])
+    run(3,"--check",token)
+    run(0,"--hold",token)
     assert marker.is_dir() and marker.stat().st_mode&0o777==0o700 and marker.stat().st_uid==0
-    run(6,"--hold")
+    run(6,"--hold",token)
     # Actual gate checks in source: exercise the exact shell predicate in all paths.
     files=["lab/luci/cache-policy.sh","lab/luci/rr-diagnostics-v3.init","lab/update/rr-update.init","lab/update/update-loop.sh","lab/update/update-tick.sh"]
     predicate="[ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ]"
@@ -27,9 +30,20 @@ with tempfile.TemporaryDirectory(prefix="rr-install-gate-") as raw:
     def allowed():
         return subprocess.run(["sh","-c",predicate.replace("/etc/rr-install-in-progress",str(marker))]).returncode==0
     assert not allowed()
+    record=marker/"transaction.sha256"
+    assert record.read_bytes()==(token+"\n").encode()
+    assert record.stat().st_mode&0o777==0o600
+    run(0,"--check",token);run(3,"--check",other)
+    run(2,"--clear",token);assert not allowed()
+    extra=marker/"unexpected";extra.touch();run(3,"--check",token);extra.unlink()
+    record.chmod(0o644);run(3,"--check",token);record.chmod(0o600)
+    record.write_text(token);run(3,"--check",token);record.write_text(token+"\n")
+    alias=d/"alias";os.link(record,alias);run(3,"--check",token);alias.unlink()
+    record.unlink();run(3,"--check",token);assert not allowed()
+    record.symlink_to(d/"missing");run(3,"--check",token);record.unlink()
     marker.rmdir();assert allowed()
-    marker.symlink_to(d/"missing");assert not allowed();run(6,"--hold");assert marker.is_symlink()
-    marker.unlink();marker.write_text("invalid");assert not allowed();run(6,"--hold")
-    marker.unlink();etc.chmod(0o777);run(3,"--hold");assert not marker.exists()
-    etc.chmod(0o755);run(0,"--hold");assert not allowed()
-print("RR-11 persistent gate exclusive creation, no clear, unsafe entry and service predicate refusal PASS")
+    marker.symlink_to(d/"missing");assert not allowed();run(6,"--hold",token);assert marker.is_symlink()
+    marker.unlink();marker.write_text("invalid");assert not allowed();run(6,"--hold",token)
+    marker.unlink();etc.chmod(0o777);run(3,"--hold",token);assert not marker.exists()
+    etc.chmod(0o755);run(0,"--hold",token);assert not allowed();run(0,"--check",token)
+print("RR-11 persistent bound gate, malformed record, no clear and service predicate refusal PASS")
