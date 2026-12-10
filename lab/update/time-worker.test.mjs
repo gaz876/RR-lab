@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,randomBytes,webcrypto} from 'node:crypto';
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import worker from './time-worker.mjs';
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+test('Worker Ed25519 response interoperates with pinned native usign',async()=>{
+ const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+ const jwk=privateKey.export({format:'jwk'}),pub=publicKey.export({format:'jwk'});
+ const id=randomBytes(8),nonce=randomBytes(32).toString('hex');
+ const env={RR_TIME_SIGNING_JWK:JSON.stringify(jwk),RR_TIME_KEY_ID:id.toString('hex')};
+ const url='https://time.invalid/v1/time/'+nonce;
+ const d=mkdtempSync(join(tmpdir(),'rr-time-worker-'));
+ try{
+  const response=await worker.fetch(new Request(url),env);
+  assert.equal(response.status,200);assert.match(response.headers.get('cache-control'),/no-store/);
+  const text=await response.text();assert.ok(text.length<256);
+  const [record,comment,sig,empty]=text.split('\n');
+  assert.match(record,new RegExp('^rr-time-v1 '+nonce+' [0-9]{10}$'));
+  assert.ok(Math.abs(Number(record.split(' ')[2])-Math.floor(Date.now()/1000))<3);
+  assert.equal(comment,'untrusted comment: rr-time-v1');assert.equal(empty,'');
+  const wire=Buffer.from(sig,'base64');assert.equal(wire.length,74);
+  assert.deepEqual(wire.subarray(0,10),Buffer.concat([Buffer.from('Ed'),id]));
+  const pubwire=Buffer.concat([Buffer.from('Ed'),id,Buffer.from(pub.x,'base64url')]);
+  writeFileSync(join(d,'pub'),'untrusted comment: test public key\n'+pubwire.toString('base64')+'\n');
+  writeFileSync(join(d,'msg'),record+'\n');
+  writeFileSync(join(d,'sig'),comment+'\n'+sig+'\n');
+  const verify=()=>spawnSync(process.env.RR_USIGN,['-V','-q','-p',join(d,'pub'),'-m',join(d,'msg'),'-x',join(d,'sig')],{timeout:5000}).status;
+  assert.equal(verify(),0);
+  writeFileSync(join(d,'msg'),record.replace(nonce,'0'.repeat(64))+'\n');assert.notEqual(verify(),0);
+  assert.equal((await worker.fetch(new Request(url+'?x=1'),env)).status,404);
+  assert.equal((await worker.fetch(new Request(url,{method:'POST'}),env)).status,405);
+  assert.equal((await worker.fetch(new Request(url.replace(nonce,'bad')),env)).status,404);
+  assert.equal((await worker.fetch(new Request(url),{})).status,503);
+  const broken=await worker.fetch(new Request(url),{...env,RR_TIME_SIGNING_JWK:'not-a-key'});
+  assert.equal(broken.status,503);assert.equal(await broken.text(),'unavailable\n');
+ }finally{rmSync(d,{recursive:true,force:true});}
+});
