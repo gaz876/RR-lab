@@ -1,0 +1,48 @@
+"""Disposable drain watcher: real held directory FDs, synthetic group events.
+No real cgroup mounting, procd, service stop or network operation.
+"""
+import os,pathlib,subprocess,tempfile
+assert os.geteuid()==0
+src=pathlib.Path(__file__).resolve().parent
+token="a"*64
+with tempfile.TemporaryDirectory(prefix="rr-drain-fixture-") as raw:
+    d=pathlib.Path(raw);d.chmod(0o755)
+    root=d/"cgroup";root.mkdir(mode=0o755)
+    groups=[]
+    for name in ("rr-update","rr-diagnostics-v3"):
+        g=root/"services"/name/"instance1";g.mkdir(parents=True,mode=0o755)
+        groups.append(g)
+    adapter=d/"adapter.sh"
+    def setevents(g,data): (g/"cgroup.events").write_bytes(data)
+    for g in groups:setevents(g,b"populated 1\nfrozen 0\n")
+    def write_adapter(body):
+        adapter.write_text("test \"$#\" = 1 && test \"$1\" = "+token+" || exit 3\n"+body+"\n");adapter.chmod(0o644)
+    text=(src/"rr-cgroup-drain.c").read_text().replace('"/sys/fs/cgroup"','"'+str(root)+'"').replace('"/usr/libexec/rr-install-supervisor/stop-rr-services.sh"','"'+str(adapter)+'"')
+    (d/"cgroup-events.c").write_bytes((src/"cgroup-events.c").read_bytes())
+    # Production binary refuses ordinary filesystem; positive fixture bypasses
+    # only filesystem magic and uses short deadline, not group identity checks.
+    def compile(name,fixture=False):
+        code=text
+        if fixture:code=code.replace("(!cg||(!fstatfs(fd,&fs)&&(unsigned long)fs.f_type==MAGIC))","(!cg||!fstatfs(fd,&fs))").replace("elapsed(&start,300)","elapsed(&start,1)")
+        c=d/(name+".c");c.write_text(code)
+        out=d/name
+        subprocess.run(["cc","-std=c11","-O2","-Wall","-Wextra","-Werror",str(c),"-o",str(out)],check=True)
+        return out
+    actual=compile("actual");fake=compile("fixture",True)
+    stamp=d/"called"
+    def run(exe,rc,out=b"",tok=token):
+        r=subprocess.run([str(exe),tok],capture_output=True,timeout=5)
+        assert (r.returncode,r.stdout)==(rc,out),(r.returncode,r.stdout,r.stderr)
+    write_adapter("touch '"+str(stamp)+"'")
+    run(actual,3);assert not stamp.exists()
+    run(fake,2,tok="bad");assert not stamp.exists()
+    write_adapter("exit 7");run(fake,3)
+    write_adapter("touch '"+str(stamp)+"'");run(fake,6);assert stamp.exists();stamp.unlink()
+    write_adapter("\n".join("printf 'populated 0\\nfrozen 0\\n' > '"+str(g/"cgroup.events")+"'" for g in groups))
+    run(fake,0,b"observed_drained\n")
+    setevents(groups[1],b"bad\n");run(fake,3);setevents(groups[1],b"populated 0\nfrozen 0\n")
+    g=groups[0]
+    write_adapter("mv '"+str(g)+"' '"+str(g)+".old'\nmkdir '"+str(g)+"'\nprintf 'populated 0\\nfrozen 0\\n' > '"+str(g/"cgroup.events")+"'")
+    run(fake,3)
+    write_adapter("rm -f '"+str(g/"cgroup.events")+"'\nrmdir '"+str(g)+"'");run(fake,3)
+print("RR-11 drain held group identity, populated timeout, replacement/disappearance refusal PASS")

@@ -4,12 +4,8 @@
  */
 #include <stdio.h>
 #include <string.h>
-int main(int argc,char **argv){
-    (void)argv;
-    if(argc!=1)return 2;
-    char b[257];
-    size_t n=fread(b,1,sizeof(b),stdin);
-    if(ferror(stdin)||n==0||n>=sizeof(b)||b[n-1]!='\n'||memchr(b,0,n))return 3;
+static int classify_events(char *b,size_t n){
+    if(n==0||n>=257||b[n-1]!='\n'||memchr(b,0,n))return 3;
     int populated=-1,frozen=-1;
     size_t i=0;
     while(i<n){
@@ -26,7 +22,19 @@ int main(int argc,char **argv){
         i+=len+1;
     }
     if(populated<0||frozen<0)return 3;
-    if(populated||frozen){puts("not_quiescent");return 6;}
-    puts("observed_empty");
-    return 0;
+    return populated||frozen?6:0;
 }
+
+#ifndef RR_CGROUP_EVENTS_LIBRARY
+int main(int argc,char **argv){
+    (void)argv;
+    if(argc!=1)return 2;
+    char b[257];
+    size_t n=fread(b,1,sizeof(b),stdin);
+    if(ferror(stdin))return 3;
+    int rc=classify_events(b,n);
+    if(rc==0)puts("observed_empty");
+    else if(rc==6)puts("not_quiescent");
+    return rc;
+}
+#endif
