@@ -5,7 +5,7 @@ ROOT=pathlib.Path(__file__).resolve().parent
 assert os.geteuid()==0
 u=pwd.getpwnam("nobody")
 token="a"*64; other="b"*64
-phases=("prepared","services_stopped","manager_started","manager_finished","health_verified")
+phases=("prepared","stop_started","services_stopped","manager_started","manager_finished","health_verified")
 with tempfile.TemporaryDirectory(prefix="rr-native-journal-") as raw:
     d=pathlib.Path(raw);d.chmod(0o755)
     etc=d/"etc";etc.mkdir(mode=0o755)
@@ -39,8 +39,8 @@ with tempfile.TemporaryDirectory(prefix="rr-native-journal-") as raw:
         run(j,0,"--advance",token,phase)
         run(j,0,"--status",token,out=phase+" 1 0\n")
         run(j,3,"--advance",token,phase)
-    slot=history/token;assert len(list(slot.iterdir()))==5
-    p=slot/"02-manager-started";original=p.read_bytes()
+    slot=history/token;assert len(list(slot.iterdir()))==6
+    p=slot/"03-manager-started";original=p.read_bytes()
     p.write_bytes(original.replace(b" 1 0\n",b" 0 0\n"));run(j,3,"--status",token)
     p.write_bytes(original);p.chmod(0o644);run(j,3,"--status",token);p.chmod(0o600)
     alias=d/"alias";os.link(p,alias);run(j,3,"--status",token);alias.unlink()
@@ -55,6 +55,7 @@ with tempfile.TemporaryDirectory(prefix="rr-native-journal-") as raw:
         tok=chr(ord("c")+i)*64
         run(g,0,"--hold",tok)
         run(j,0,"--prepare",tok,"0","1")
+        run(j,0,"--advance",tok,"stop_started")
         run(j,0,"--advance",tok,"services_stopped")
         dying=compile("rr-install-journal.c","die-"+point,point)
         run(dying,91,"--advance",tok,"manager_started")

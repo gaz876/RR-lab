@@ -18,6 +18,8 @@
 #include <signal.h>
 #define ROOT "/sys/fs/cgroup"
 #define ADAPTER "/usr/libexec/rr-install-supervisor/stop-rr-services.sh"
+#define OBSERVER "/usr/libexec/rr-install-supervisor/observe-quiescence.sh"
+#define COMMIT "/usr/libexec/rr-install-supervisor/commit-rr-stop.sh"
 #define MAGIC 0x63677270L
 static const char *const services[]={"rr-update","rr-diagnostics-v3"};
 static int token_ok(const char *s){
@@ -83,8 +85,8 @@ static int elapsed(const struct timespec *start,long max){
     struct timespec now;
     return monotonic(&now)||now.tv_sec-start->tv_sec>=max;
 }
-static int stop_adapter(const char *token){
-    int f=open_checked(AT_FDCWD,ADAPTER,0,0);
+static int run_adapter(const char *path,const char *token){
+    int f=open_checked(AT_FDCWD,path,0,0);
     struct stat s;
     if(f<0)return 3;
     int ok=!fstat(f,&s)&&(s.st_mode&07777)==0644&&s.st_nlink==1;
@@ -97,7 +99,10 @@ static int stop_adapter(const char *token){
     if(!pid){
         struct rlimit core={0,0};
         if(setrlimit(RLIMIT_CORE,&core)||chdir("/"))_exit(3);
-        char *const args[]={(char *)"/bin/sh",(char *)ADAPTER,(char *)token,NULL};
+        int null=open("/dev/null",O_WRONLY|O_CLOEXEC);
+        if(null<0||dup2(null,STDOUT_FILENO)<0)_exit(3);
+        if(null!=STDOUT_FILENO)close(null);
+        char *const args[]={(char *)"/bin/sh",(char *)path,(char *)token,NULL};
         char *const env[]={(char *)"PATH=/usr/sbin:/usr/bin:/sbin:/bin",(char *)"LC_ALL=C",NULL};
         execve("/bin/sh",args,env);
         _exit(3);
@@ -121,7 +126,7 @@ int main(int argc,char **argv){
         f[k]=instance(k);
         if(f[k]<0||observe(f[k],k)==3)goto done;
     }
-    if(stop_adapter(argv[1]))goto done;
+    if(run_adapter(ADAPTER,argv[1]))goto done;
     struct timespec start;
     if(monotonic(&start))goto done;
     for(;;){
@@ -129,7 +134,12 @@ int main(int argc,char **argv){
         if(u==3||d==3)goto done;
         if(!u&&!d){
             if(pause_ms(100))goto done;
-            if(observe(f[0],0)==0&&observe(f[1],1)==0){puts("observed_drained");rc=0;}
+            if(observe(f[0],0)!=0||observe(f[1],1)!=0)goto done;
+            if(run_adapter(OBSERVER,argv[1]))goto done;
+            if(observe(f[0],0)!=0||observe(f[1],1)!=0)goto done;
+            if(run_adapter(COMMIT,argv[1]))goto done;
+            if(observe(f[0],0)!=0||observe(f[1],1)!=0)goto done;
+            puts("observed_drained");rc=0;
             goto done;
         }
         if(elapsed(&start,300)){rc=6;goto done;}

@@ -12,12 +12,14 @@ with tempfile.TemporaryDirectory(prefix="rr-drain-fixture-") as raw:
     for name in ("rr-update","rr-diagnostics-v3"):
         g=root/"services"/name/"instance1";g.mkdir(parents=True,mode=0o755)
         groups.append(g)
-    adapter=d/"adapter.sh"
+    adapter=d/"adapter.sh";observer=d/"observer.sh";commit=d/"commit.sh"
+    for p in (observer,commit):p.write_text("exit 0\n");p.chmod(0o644)
     def setevents(g,data): (g/"cgroup.events").write_bytes(data)
     for g in groups:setevents(g,b"populated 1\nfrozen 0\n")
     def write_adapter(body):
         adapter.write_text("test \"$#\" = 1 && test \"$1\" = "+token+" || exit 3\n"+body+"\n");adapter.chmod(0o644)
     text=(src/"rr-cgroup-drain.c").read_text().replace('"/sys/fs/cgroup"','"'+str(root)+'"').replace('"/usr/libexec/rr-install-supervisor/stop-rr-services.sh"','"'+str(adapter)+'"')
+    text=text.replace('"/usr/libexec/rr-install-supervisor/observe-quiescence.sh"','"'+str(observer)+'"').replace('"/usr/libexec/rr-install-supervisor/commit-rr-stop.sh"','"'+str(commit)+'"')
     (d/"cgroup-events.c").write_bytes((src/"cgroup-events.c").read_bytes())
     # Production binary refuses ordinary filesystem; positive fixture bypasses
     # only filesystem magic and uses short deadline, not group identity checks.
@@ -39,7 +41,12 @@ with tempfile.TemporaryDirectory(prefix="rr-drain-fixture-") as raw:
     write_adapter("exit 7");run(fake,3)
     write_adapter("touch '"+str(stamp)+"'");run(fake,6);assert stamp.exists();stamp.unlink()
     write_adapter("\n".join("printf 'populated 0\\nfrozen 0\\n' > '"+str(g/"cgroup.events")+"'" for g in groups))
-    run(fake,0,b"observed_drained\n")
+    marker=d/"committed"
+    commit.write_text("touch '"+str(marker)+"'\n");commit.chmod(0o644)
+    observer.write_text("exit 3\n");run(fake,3);assert not marker.exists()
+    observer.write_text("exit 0\n");run(fake,0,b"observed_drained\n");assert marker.exists();marker.unlink()
+    commit.write_text("exit 3\n");run(fake,3)
+    commit.write_text("exit 0\n")
     setevents(groups[1],b"bad\n");run(fake,3);setevents(groups[1],b"populated 0\nfrozen 0\n")
     g=groups[0]
     write_adapter("mv '"+str(g)+"' '"+str(g)+".old'\nmkdir '"+str(g)+"'\nprintf 'populated 0\\nfrozen 0\\n' > '"+str(g/"cgroup.events")+"'")

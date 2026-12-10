@@ -31,6 +31,8 @@ for name in rr-update rr-diagnostics-v3; do
     file="/etc/init.d/$name"
     [ ! -L "$file" ] && [ -f "$file" ] && [ "$(stat -c '%u:%g:%a:%h' "$file")" = 0:0:755:1 ] || exit 3
 done
+# Record durable stop intent BEFORE the first service operation. No retry if interrupted.
+"$here/rr-install-journal" --advance "$token" stop_started || exit 3
 # Only previously running services; fixed stop order. A successful return
 # is not proof of process exit. Native caller holds both group descriptors.
 if [ "$update" = 1 ]; then

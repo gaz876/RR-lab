@@ -17,10 +17,10 @@
 #define JOURNAL "rr-install-journal"
 #define RECORD "transaction.sha256"
 #define NEXT ".next"
-#define NPHASE 5
+#define NPHASE 6
 #define CAP 192
-static const char *const phases[NPHASE]={"prepared","services_stopped","manager_started","manager_finished","health_verified"};
-static const char *const names[NPHASE]={"00-prepared","01-services-stopped","02-manager-started","03-manager-finished","04-health-verified"};
+static const char *const phases[NPHASE]={"prepared","stop_started","services_stopped","manager_started","manager_finished","health_verified"};
+static const char *const names[NPHASE]={"00-prepared","01-stop-started","02-services-stopped","03-manager-started","04-manager-finished","05-health-verified"};
 static int token_ok(const char *s){
     if(strlen(s)!=64)return 0;
     int nonzero=0;
@@ -91,7 +91,7 @@ static int gate_ok(int g,const char *token){
     return dir_ok(g,0700)&&n==65&&mask_entries(g,allow,1)==1&&read_file(g,RECORD,actual,sizeof(actual))==n&&!memcmp(actual,expected,(size_t)n);
 }
 static int record(char b[CAP],const char *token,int phase,int update,int diag){
-    int n=snprintf(b,CAP,"rr-install-journal-v1 %s %s %d %d\n",token,phases[phase],update,diag);
+    int n=snprintf(b,CAP,"rr-install-journal-v2 %s %s %d %d\n",token,phases[phase],update,diag);
     return n>0&&n<CAP?n:-1;
 }
 /* Prior service state is fixed by the first immutable record. */
