@@ -1,6 +1,7 @@
 #!/bin/sh
 # Sourced only. Fixed local policy, no writes. A missing/invalid marker fails closed.
 rr_cache_enabled() {
+    [ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ] || return 1
     [ ! -L /etc/rr-diagnostics ] && [ -d /etc/rr-diagnostics ] || return 1
     [ "$(stat -c '%u:%a' /etc/rr-diagnostics 2>/dev/null)" = "0:750" ] || return 1
     # Interrupted/in-progress policy update fails closed.

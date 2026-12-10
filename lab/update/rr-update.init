@@ -4,6 +4,7 @@ USE_PROCD=1
 START=96
 STOP=9
 start_service() {
+    [ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ] || return 1
     [ "$#" -eq 0 ] && [ "$(id -u)" = 0 ] || return 1
     local here=/usr/libexec/rr-diagnostics-v3/lab/update
     local dir file mode
@@ -16,6 +17,7 @@ start_service() {
         [ ! -L "$here/$file" ] && [ -f "$here/$file" ] && [ "$(stat -c '%u:%g:%a:%h' "$here/$file")" = "0:0:$mode:1" ] || return 1
     done
     "$here/rr-update-boot" || return 1
+    [ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ] || return 1
     procd_open_instance
     procd_set_param command /bin/sh "$here/update-loop.sh"
     procd_set_param term_timeout 240

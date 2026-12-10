@@ -4,6 +4,7 @@ USE_PROCD=1
 START=95
 STOP=10
 start_service() {
+    [ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ] || return 1
     [ "$#" -eq 0 ] || return 1
     [ "$(id -u)" = 0 ] || return 1
     local base=/usr/libexec/rr-diagnostics-v3
@@ -36,6 +37,7 @@ start_service() {
     for file in ucode timeout stat mktemp; do command -v "$file" >/dev/null 2>&1 || return 1; done
     # Supervisor is root solely for private cache and fixed UID/GID drop.
     # No service respawn until restart/cooldown behavior is accepted on hardware.
+    [ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ] || return 1
     procd_open_instance
     procd_set_param command /bin/sh "$base/lab/luci/unified-loop.sh"
     procd_set_param term_timeout 120

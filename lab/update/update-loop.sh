@@ -5,6 +5,7 @@ set -efu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH LC_ALL=C
 umask 077
+[ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ] || exit 6
 here=/usr/libexec/rr-diagnostics-v3/lab/update
 protected=/tmp/rr-update-protected
 [ ! -L /tmp ] && [ "$(stat -c '%u:%a' /tmp)" = 0:1777 ] || exit 3
@@ -16,6 +17,7 @@ sleeper=''
 stop(){ stopping=1; if [ -n "$sleeper" ]; then kill "$sleeper" 2>/dev/null || :; fi; }
 trap stop TERM INT
 while [ "$stopping" -eq 0 ]; do
+    [ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ] || break
     /bin/sh "$here/update-tick.sh" >/dev/null 2>&1 &
     pid=$!
     rc=0

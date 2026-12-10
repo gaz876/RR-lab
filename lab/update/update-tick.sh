@@ -11,6 +11,7 @@ store="$conf/store"
 gid="$(id -g rrupdate)" || exit 2
 [ "$gid" -gt 0 ] || exit 2
 allowed(){
+    [ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ] || return 1
     [ ! -L "$conf" ] && [ -d "$conf" ] && [ "$(stat -c '%u:%g:%a' "$conf")" = "0:$gid:750" ] || return 1
     [ ! -e "$conf/.enabled-next" ] && [ ! -L "$conf/.enabled-next" ] || return 1
     [ ! -e "$conf/.policy-value" ] && [ ! -L "$conf/.policy-value" ] || return 1
