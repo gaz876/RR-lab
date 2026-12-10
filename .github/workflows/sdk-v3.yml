@@ -228,6 +228,35 @@ jobs:
           test ! -e "$root/etc/init.d/rr-diagnostics-v3"
           test ! -e "$root/usr/share/rpcd/ucode/rr.diagnostics"
           printf 'Offline manager install/remove passed; synthetic dependencies, scripts disabled, no real device\n'
+      - name: Verify native APK signatures on disposable copy
+        if: matrix.extension == 'apk'
+        run: |
+          set -euo pipefail
+          umask 077
+          apk="$RUNNER_TEMP/sdk/staging_dir/host/bin/apk"
+          lab="$(mktemp -d "$RUNNER_TEMP/rr-native-verify.XXXXXXXX")"
+          trap 'rm -rf "$lab"' EXIT
+          package="$(find "$RUNNER_TEMP/package-artifact" -maxdepth 1 -type f -name '*.apk')"
+          test -f "$package"
+          mkdir "$lab/keys" "$lab/empty" "$lab/wrong"
+          if "$apk" --keys-dir "$lab/empty" verify "$package"; then exit 1; fi
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$lab/key.pem"
+          openssl pkey -in "$lab/key.pem" -pubout -out "$lab/keys/test.pem"
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$lab/wrong.pem"
+          openssl pkey -in "$lab/wrong.pem" -pubout -out "$lab/wrong/other.pem"
+          cp "$package" "$lab/signed.apk"
+          "$apk" --keys-dir "$lab/keys" adbsign --reset-signatures --sign-key "$lab/key.pem" "$lab/signed.apk"
+          "$apk" --keys-dir "$lab/keys" verify "$lab/signed.apk"
+          if "$apk" --keys-dir "$lab/wrong" verify "$lab/signed.apk"; then exit 1; fi
+          cp "$lab/signed.apk" "$lab/truncated.apk"
+          truncate -s -64 "$lab/truncated.apk"
+          if "$apk" --keys-dir "$lab/keys" verify "$lab/truncated.apk"; then exit 1; fi
+          "$apk" --keys-dir "$lab/keys" adbdump "$lab/signed.apk" > "$lab/metadata.txt"
+          test -s "$lab/metadata.txt"
+          test "$(stat -c '%s' "$lab/metadata.txt")" -le 1048576
+          cp "$lab/metadata.txt" "$RUNNER_TEMP/package-artifact/APK_LAB_METADATA.txt"
+          (cd "$RUNNER_TEMP/package-artifact" && sha256sum -c SHA256SUMS)
+          printf 'Native APK signature fixture verified; original artifact unchanged\n'
       - name: Retain verified lab package for offline inspection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -19,3 +19,4 @@ jobs:
       - run: |
           python3 lab/install-review/install-review.test.py
           python3 lab/install-review/ipk-inspect.test.py
+          python3 lab/install-review/install-journal.test.py
