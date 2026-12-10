@@ -11,12 +11,14 @@
 #include <sys/vfs.h>
 #include <sys/wait.h>
 #include <sys/resource.h>
+#include <sys/file.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
 #include <time.h>
 #include <signal.h>
 #define ROOT "/sys/fs/cgroup"
+#define ETC "/etc"
 #define ADAPTER "/usr/libexec/rr-install-supervisor/stop-rr-services.sh"
 #define OBSERVER "/usr/libexec/rr-install-supervisor/observe-quiescence.sh"
 #define COMMIT "/usr/libexec/rr-install-supervisor/commit-rr-stop.sh"
@@ -41,6 +43,23 @@ static int open_checked(int parent,const char *name,int dir,int cg){
     int f=openat(parent,name,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC|(dir?O_DIRECTORY:0));
     if(!trusted(f,dir,cg)){if(f>=0)close(f);return -1;}
     return f;
+}
+/* Lock the owner-provisioned journal directory, never create/unlink a lockfile.
+ * Deliberately inherit this open file description through the fixed adapters,
+ * so a surviving child also keeps other cooperating sessions excluded. */
+static int session_lock(void){
+    int d=open_checked(AT_FDCWD,ETC,1,0),s=-1;
+    struct stat st;
+    if(d<0)return -1;
+    if(fstat(d,&st)||(st.st_mode&07777)!=0755)goto out;
+    s=open_checked(d,"rr-install-journal",1,0);
+    if(s<0)goto out;
+    if(fstat(s,&st)||(st.st_mode&07777)!=0700||flock(s,LOCK_EX|LOCK_NB)||fcntl(s,F_SETFD,0)){
+        close(s);s=-1;
+    }
+out:
+    close(d);
+    return s;
 }
 static int instance(int index){
     int root=open_checked(AT_FDCWD,ROOT,1,1),p=-1,s=-1,i=-1;
@@ -121,6 +140,8 @@ int main(int argc,char **argv){
     if(argc!=2||getuid()||geteuid()||!token_ok(argv[1]))return 2;
     struct stat a,b;
     if(stat("/proc/self/ns/cgroup",&a)||stat("/proc/1/ns/cgroup",&b)||a.st_dev!=b.st_dev||a.st_ino!=b.st_ino)return 3;
+    int session=session_lock();
+    if(session<0)return 6;
     int f[2]={-1,-1},rc=3;
     for(int k=0;k<2;k++){
         f[k]=instance(k);
@@ -147,5 +168,6 @@ int main(int argc,char **argv){
     }
 done:
     for(int k=0;k<2;k++)if(f[k]>=0)close(f[k]);
+    close(session);
     return rc;
 }

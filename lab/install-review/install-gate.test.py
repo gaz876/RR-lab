@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Root-only disposable fixtures; no live service or /etc modification."""
-import os,pathlib,pwd,tempfile,subprocess
+import os,pathlib,pwd,tempfile,subprocess,fcntl
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 assert os.geteuid()==0
 u=pwd.getpwnam("nobody")
@@ -51,6 +51,7 @@ with tempfile.TemporaryDirectory(prefix="rr-install-gate-") as raw:
     evidence="c"*64
     run(3,"--archive",token,"installed",evidence);assert not allowed()
     history.mkdir(mode=0o700)
+    journal=etc/"rr-install-journal";journal.mkdir(mode=0o700)
     run(3,"--archive",token,"installed",evidence);assert not allowed()
     receipt=marker/"release.review"
     def review(outcome="installed",tx=token,ev=evidence):
@@ -69,6 +70,12 @@ with tempfile.TemporaryDirectory(prefix="rr-install-gate-") as raw:
     old=history/token;old.mkdir(mode=0o700)
     run(6,"--archive",token,"installed",evidence);assert not allowed();old.rmdir()
     history.chmod(0o755);run(3,"--archive",token,"installed",evidence);history.chmod(0o700)
+    fd=os.open(journal,os.O_RDONLY|os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        run(6,"--archive",token,"installed",evidence);assert not allowed()
+    finally:os.close(fd)
+    journal.chmod(0o755);run(3,"--archive",token,"installed",evidence);journal.chmod(0o700)
     run(0,"--archive",token,"installed",evidence)
     assert allowed() and (old/"transaction.sha256").read_text()==token+"\n"
     assert (old/"release.review").read_text()=="rr-install-release-v1 "+token+" installed "+evidence+"\n"

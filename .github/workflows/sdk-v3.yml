@@ -14,6 +14,9 @@ on:
       - 'lab/install-review/recovery_review.py'
       - 'lab/install-review/rr-install-gate.c'
       - 'lab/install-review/rr-install-journal.c'
+      - 'lab/install-review/rr-cgroup-drain.c'
+      - 'lab/install-review/rr-service-launch.c'
+      - 'lab/install-review/cgroup-*.c'
       - 'lab/luci/**'
   workflow_dispatch:
 permissions:
@@ -116,7 +119,7 @@ jobs:
           export STAGING_DIR="$sdk/staging_dir"
           export PATH="$(dirname "$cc"):$PATH"
           mkdir "$RUNNER_TEMP/rr-native-install"
-          for name in rr-install-gate rr-install-journal; do
+          for name in rr-install-gate rr-install-journal cgroup-events cgroup-capability cgroup-enrollment rr-service-launch rr-cgroup-drain; do
             bin="$RUNNER_TEMP/rr-native-install/$name"
             "$cc" -std=c11 -Os -Wall -Wextra -Werror "$GITHUB_WORKSPACE/lab/install-review/$name.c" -o "$bin"
             readelf -h "$bin" | grep -Eq 'Machine:.*AArch64'

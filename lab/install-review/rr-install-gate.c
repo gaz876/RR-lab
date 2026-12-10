@@ -94,8 +94,16 @@ int main(int argc,char **argv){
     umask(077);
     int d=open(PARENT,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
     if(d<0)return 3;
-    int rc=3,m=-1,f=-1,h=-1;
-    if(!safe_dir(d,0755)||flock(d,LOCK_EX|LOCK_NB))goto done;
+    int rc=3,m=-1,f=-1,h=-1,session=-1;
+    if(!safe_dir(d,0755))goto done;
+    /* Archive may not run concurrently with a cooperating installation session.
+     * Always take session lock before the short /etc metadata lock. */
+    if(release){
+        session=openat(d,"rr-install-journal",O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
+        if(!safe_dir(session,0700))goto done;
+        if(flock(session,LOCK_EX|LOCK_NB)){if(errno==EWOULDBLOCK)rc=6;goto done;}
+    }
+    if(flock(d,LOCK_EX|LOCK_NB))goto done;
     // Trusted root callers must additionally serialize all service/manager operations.
     if(hold||release){
         h=openat(d,HISTORY,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
@@ -141,5 +149,6 @@ done:
     if(m>=0)close(m);
     if(h>=0)close(h);
     close(d);
+    if(session>=0)close(session);
     return rc;
 }
