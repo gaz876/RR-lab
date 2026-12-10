@@ -31,3 +31,12 @@ jobs:
           python3 lab/update/contract.test.py
           python3 lab/update/download.test.py
           python3 lab/update/state.test.py
+      - name: Build native non-root HTTPS transport
+        run: |
+          set -eu
+          cc -std=c11 -O2 -Wall -Wextra -Werror lab/update/rr-fetch.c $(pkg-config --cflags --libs libcurl) -o "$RUNNER_TEMP/rr-fetch"
+          cc -std=c11 -O2 -Wall -Wextra -Werror -DRR_FIXTURE_TLS lab/update/rr-fetch.c $(pkg-config --cflags --libs libcurl) -o "$RUNNER_TEMP/rr-fetch-fixture"
+          test "$(id -u)" -ne 0
+          test "$(id -g)" -ne 0
+          ! strings "$RUNNER_TEMP/rr-fetch" | grep -q RR_TEST_CA
+          RR_FETCH_FIXTURE="$RUNNER_TEMP/rr-fetch-fixture" python3 lab/update/rr-fetch.test.py
