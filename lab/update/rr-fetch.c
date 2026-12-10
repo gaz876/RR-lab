@@ -163,7 +163,9 @@ int main(int argc,char **argv) {
         asset=1;snprintf(url,sizeof(url),API "/releases/assets/%llu",(unsigned long long)id);
     }else return 2;
     /* Independent process-level limit also covers DNS/backend stalls. */
-    signal(SIGALRM,SIG_DFL);alarm(27);
+    sigset_t unblocked;
+    if(sigemptyset(&unblocked)||sigaddset(&unblocked,SIGALRM)||sigprocmask(SIG_UNBLOCK,&unblocked,NULL)||signal(SIGALRM,SIG_DFL)==SIG_ERR)return 3;
+    alarm(27);
     if(curl_global_init(CURL_GLOBAL_DEFAULT)!=CURLE_OK)return 3;
     if(!request(url,1,asset,(size_t)limit,&r))goto out;
     if(r.status==302){
