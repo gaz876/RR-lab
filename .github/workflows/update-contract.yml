@@ -1,0 +1,29 @@
+name: Offline signed update contract
+on:
+  push:
+    paths:
+      - 'lab/update/**'
+      - '.github/workflows/update-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: openwrt/usign
+          ref: c4c72b1b07945ee192361dc751291a7c98d6adcd
+          path: upstream-usign
+          persist-credentials: false
+      - name: Build pinned standalone verifier
+        run: |
+          cmake -S upstream-usign -B "$RUNNER_TEMP/usign" -DUSE_LIBUBOX=OFF
+          cmake --build "$RUNNER_TEMP/usign" -j2
+      - name: Verify signed synthetic update fixtures
+        run: RR_USIGN="$RUNNER_TEMP/usign/usign" python3 lab/update/contract.test.py
