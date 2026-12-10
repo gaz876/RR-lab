@@ -2,6 +2,11 @@ name: OpenWrt update target verifier
 on:
   push:
     paths:
+      - 'lab/update/update-loop.sh'
+      - 'lab/update/update-tick.sh'
+      - 'lab/update/rr-update.init'
+      - 'lab/update/rr-update-drop.c'
+      - 'lab/update/update-service.test.py'
       - 'lab/update/rr-state-sync.c'
       - 'lab/update/recover.sh'
       - 'lab/update/rr-protect.c'
@@ -66,4 +71,8 @@ jobs:
           sudo env RR_USIGN="$RUNNER_TEMP/usign/usign" RR_UCODE_BUILD="$RUNNER_TEMP/ucode-build" python3 lab/update/target-acquire.test.py
           sh -n lab/update/protect.sh
           sh -n lab/update/recover.sh
+          sh -n lab/update/rr-update.init
+          sh -n lab/update/update-loop.sh
+          sh -n lab/update/update-tick.sh
+          sudo python3 lab/update/update-service.test.py
           sudo env RR_USIGN="$RUNNER_TEMP/usign/usign" RR_UCODE_BUILD="$RUNNER_TEMP/ucode-build" python3 lab/update/target-protect.test.py
