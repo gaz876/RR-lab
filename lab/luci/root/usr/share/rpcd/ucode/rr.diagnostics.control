@@ -37,9 +37,10 @@ function setPolicy(args){
         // On failed write leave staging in place, fail closed for owner review.
         let fp=open(next,'wx',384);
         if(fp===null)return {ok:false,state:'review_required'};
-        let written=fp.write(value),flushed=fp.flush();
+        // Pinned fs.flush() has inverted success check; close and verify exact readback.
+        let written=fp.write(value);
         fp.close();
-        if(written!==2||!flushed||!chown(next,0,d.gid)||!chmod(next,416))
+        if(written!==2||!chown(next,0,d.gid)||!chmod(next,416))
             return {ok:false,state:'write_failed'};
         let s=lstat(next);
         if(type(s)!='object'||s.type!=='file'||s.uid!==0||s.gid!==d.gid||s.mode!==416||s.nlink!==1||s.size!==2||

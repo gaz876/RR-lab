@@ -23,9 +23,9 @@ printf('%J\\n',request===null?status():setPolicy(request));
     for x in [{"enabled":"true"},{"enabled":1},{"enabled":True,"cmd":"SECRET_FIXTURE"},{},[]]:
         assert call(x)=={"ok":False,"state":"invalid_request"}
     assert marker.read_text()=="0\n"
-    assert call({"enabled":True})=={"ok":True,"state":"enabled"}
+    result=call({"enabled":True});assert result=={"ok":True,"state":"enabled"},result
     assert marker.read_text()=="1\n" and marker.stat().st_mode&0o777==0o640 and marker.stat().st_gid==65534
-    assert call({"enabled":False})=={"ok":True,"state":"disabled"}
+    result=call({"enabled":False});assert result=={"ok":True,"state":"disabled"},result
     (d/"v2-enabled").touch()
     assert call({"enabled":True})=={"ok":False,"state":"legacy_conflict"}
     assert marker.read_text()=="0\n"
