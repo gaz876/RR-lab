@@ -1,0 +1,53 @@
+// Narrow local policy control. No exec, UCI, network or service manipulation.
+import { lstat, readfile, open, chmod, chown, rename } from 'fs';
+const directory='/etc/rr-diagnostics';
+const marker=directory+'/v3-enabled';
+const next=directory+'/.v3-policy-next';
+function config(){
+    const d=lstat(directory);
+    if(type(d)!='object'||d.type!=='directory'||d.uid!==0||d.gid<=0||d.mode!==488)return null;
+    const s=lstat(marker);
+    if(type(s)!='object'||s.type!=='file'||s.uid!==0||s.gid!==d.gid||s.mode!==416||s.nlink!==1||s.size!==2)return null;
+    let value=readfile(marker,3);
+    if(value!=='0\n'&&value!=='1\n')return null;
+    return {gid:d.gid,value:value};
+}
+function conflict(){
+    return lstat(directory+'/enabled')!==null||lstat(directory+'/v2-enabled')!==null;
+}
+function status(){
+    try{
+        let d=config();
+        if(d===null)return {state:'unavailable'};
+        if(lstat(next)!==null)return {state:'review_required'};
+        if(conflict())return {state:'legacy_conflict'};
+        return {state:d.value==='1\n'?'enabled':'disabled'};
+    }catch(e){return {state:'unavailable'};}
+}
+function setPolicy(args){
+    if(type(args)!='object'||length(keys(args))!=1||!exists(args,'enabled')||type(args.enabled)!='bool')return {ok:false,state:'invalid_request'};
+    try{
+        let d=config();
+        if(d===null)return {ok:false,state:'unavailable'};
+        if(args.enabled&&conflict())return {ok:false,state:'legacy_conflict'};
+        if(lstat(next)!==null)return {ok:false,state:'review_required'};
+        let value=args.enabled?'1\n':'0\n';
+        if(d.value===value)return {ok:true,state:status().state};
+        // Exclusive staging path in trusted directory. Presence blocks future ticks.
+        // On failed write leave staging in place, fail closed for owner review.
+        let fp=open(next,'wx',384);
+        if(fp===null)return {ok:false,state:'review_required'};
+        let written=fp.write(value),flushed=fp.flush();
+        fp.close();
+        if(written!==2||!flushed||!chown(next,0,d.gid)||!chmod(next,416))
+            return {ok:false,state:'write_failed'};
+        let s=lstat(next);
+        if(type(s)!='object'||s.type!=='file'||s.uid!==0||s.gid!==d.gid||s.mode!==416||s.nlink!==1||s.size!==2||
+           readfile(next,3)!==value)return {ok:false,state:'write_failed'};
+        if(args.enabled&&conflict())return {ok:false,state:'legacy_conflict'};
+        if(!rename(next,marker))return {ok:false,state:'write_failed'};
+        const result=status();
+        return {ok:result.state===(args.enabled?'enabled':'disabled'),state:result.state};
+    }catch(e){return {ok:false,state:'write_failed'};}
+}
+return {'rr.diagnostics.control':{status:{call:function(){return status();}},set:{args:{enabled:false},call:function(request){return setPolicy(request.args);}}}};

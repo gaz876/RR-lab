@@ -46,16 +46,18 @@ with tempfile.TemporaryDirectory(prefix="rr-cache-fixture-") as raw:
     enable("0\n");tick(2);assert dst.stat().st_ino==before
     enable();(config/"v2-enabled").touch();tick(2);(config/"v2-enabled").unlink()
     (cache/".tick-lock").mkdir();tick(6);(cache/".tick-lock").rmdir()
-    # Disable while collection is in progress via independent owner action.
-    collector.write_text("#!/bin/sh\n[ \"$(id -u)\" = "+str(user.pw_uid)+" ] || exit 99\nsleep 2\nprintf '%s\\n' '"+json.dumps(snapshot)+"'\n")
+    # Synchronize with actual non-root child start.
+    sync=d/"sync";sync.mkdir(mode=0o700);os.chown(sync,user.pw_uid,user.pw_gid)
+    started=sync/"started"
+    collector.write_text("#!/bin/sh\n[ \"$(id -u)\" = "+str(user.pw_uid)+" ] || exit 99\n[ \"$(awk '/^NoNewPrivs:/ {print $2}' /proc/self/status)\" = 1 ] || exit 97\n[ \"$(awk '/^Groups:/ {print NF}' /proc/self/status)\" = 1 ] || exit 96\ntouch "+str(started)+"\nsleep 2\nprintf '%s\\n' '"+json.dumps(snapshot)+"'\n")
     before=dst.stat().st_ino
     p=subprocess.Popen(["sh",str(here/"cache-tick.sh")],stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     import time
     end=time.monotonic()+3
-    while not list(cache.glob(".collect.*")) and time.monotonic()<end:time.sleep(.02)
-    assert list(cache.glob(".collect.*"))
+    while not started.exists() and time.monotonic()<end:time.sleep(.02)
+    assert started.exists()
     enable("0\n")
-    p.communicate(timeout=10);assert p.returncode in (2,3),p.returncode
+    p.communicate(timeout=10);assert p.returncode==2,p.returncode
     assert dst.stat().st_ino==before
     enable()
     collector.write_text("#!/bin/sh\nprintf '%s\\n' 'SECRET_FIXTURE'\n")

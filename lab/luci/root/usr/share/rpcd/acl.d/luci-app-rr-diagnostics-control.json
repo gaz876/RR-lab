@@ -1,0 +1,19 @@
+{
+  "luci-app-rr-diagnostics-control": {
+    "description": "Control local diagnostic collection only",
+    "read": {
+      "ubus": {
+        "rr.diagnostics.control": [
+          "status"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "rr.diagnostics.control": [
+          "set"
+        ]
+      }
+    }
+  }
+}
