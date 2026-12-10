@@ -49,8 +49,39 @@ with tempfile.TemporaryDirectory(prefix="rr-native-journal-") as raw:
     extra=slot/"unexpected";extra.touch();run(j,3,"--status",token);extra.unlink()
     run(j,0,"--status",token,out="health_verified 1 0\n")
     assert gate.exists()
-    # Test-only reset of the fixture gate; never production cleanup.
-    (gate/"transaction.sha256").unlink();gate.rmdir()
+    # Real native archive and a separate process reading durable state.
+    # This is simulated reboot (fresh processes), not power-cut/overlay testing.
+    archive=etc/"rr-install-history";archive.mkdir(mode=0o700)
+    evidence="b"*64
+    def release(tok,outcome):
+        receipt=gate/"release.review"
+        receipt.write_text("rr-install-release-v1 "+tok+" "+outcome+" "+evidence+"\n")
+        receipt.chmod(0o600)
+        run(g,0,"--archive",tok,outcome,evidence)
+        assert not gate.exists()
+    run(j,3,"--archived-status",token,"installed",evidence)
+    release(token,"installed")
+    run(j,3,"--status",token)
+    run(j,0,"--archived-status",token,"installed",evidence,out="archived_review_required installed health_verified 1 0\n")
+    run(j,3,"--archived-status",token,"installed","c"*64)
+    run(j,3,"--archived-status",token,"rolled-back",evidence)
+    run(j,2,"--archived-status",token,"unknown",evidence)
+    run(j,2,"--archived-status",token,"installed",evidence,user=u.pw_uid,group=u.pw_gid,extra_groups=[])
+    receipt=archive/token/"release.review"
+    receipt.chmod(0o644);run(j,3,"--archived-status",token,"installed",evidence);receipt.chmod(0o600)
+    bad=archive/token/"extra";bad.touch();run(j,3,"--archived-status",token,"installed",evidence);bad.unlink()
+    gate.symlink_to(d/"missing");run(j,3,"--archived-status",token,"installed",evidence);gate.unlink()
+    for i,(outcome,phase,allowed) in enumerate((
+        ("abandoned","stop_started",True),("abandoned","manager_started",False),
+        ("rolled-back","manager_started",True),("rolled-back","prepared",False),
+        ("installed","manager_finished",False))):
+        tok=chr(ord("1")+i)*64
+        run(g,0,"--hold",tok)
+        run(j,0,"--prepare",tok,"0","1")
+        for p in phases[1:phases.index(phase)+1]:run(j,0,"--advance",tok,p)
+        release(tok,outcome)
+        run(j,0 if allowed else 3,"--archived-status",tok,outcome,evidence,
+            out=("archived_review_required "+outcome+" "+phase+" 0 1\n") if allowed else "")
     for i,point in enumerate(("created","prepared","published")):
         tok=chr(ord("c")+i)*64
         run(g,0,"--hold",tok)

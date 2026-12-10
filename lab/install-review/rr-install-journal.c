@@ -15,6 +15,8 @@
 #define PARENT "/etc"
 #define GATE "rr-install-in-progress"
 #define JOURNAL "rr-install-journal"
+#define HISTORY "rr-install-history"
+#define REVIEW "release.review"
 #define RECORD "transaction.sha256"
 #define NEXT ".next"
 #define NPHASE 6
@@ -134,11 +136,29 @@ static int publish(int j,const char *token,int phase,int update,int diag){
     return 0;
 #endif
 }
+/* Archived evidence is read-only. Exact receipt binds outcome and owner
+ * evidence digest supplied by caller, but does not prove that evidence true. */
+static int archived_ok(int g,const char *token,const char *outcome,const char *evidence){
+    const char *const allow[]={RECORD,REVIEW};
+    char actual[256],expected[256];
+    if(!dir_ok(g,0700)||mask_entries(g,allow,2)!=3)return 0;
+    int n=snprintf(expected,sizeof(expected),"%s\n",token);
+    if(n!=65||read_file(g,RECORD,actual,sizeof(actual))!=n||memcmp(actual,expected,(size_t)n))return 0;
+    n=snprintf(expected,sizeof(expected),"rr-install-release-v1 %s %s %s\n",token,outcome,evidence);
+    return n>0&&(size_t)n<sizeof(expected)&&read_file(g,REVIEW,actual,sizeof(actual))==n&&!memcmp(actual,expected,(size_t)n);
+}
+static int reviewed_phase(int count,const char *outcome){
+    if(!strcmp(outcome,"installed"))return count==NPHASE;
+    if(!strcmp(outcome,"abandoned"))return count>=1&&count<=3;
+    if(!strcmp(outcome,"rolled-back"))return count>=4&&count<=NPHASE;
+    return 0;
+}
 static int bit(const char *s){return !strcmp(s,"0")?0:(!strcmp(s,"1")?1:-1);}
 int main(int argc,char **argv){
     if(getuid()||geteuid()||argc<3||!token_ok(argv[2]))return 2;
-    int prepare=!strcmp(argv[1],"--prepare"),advance=!strcmp(argv[1],"--advance"),status=!strcmp(argv[1],"--status");
-    if((!prepare&&!advance&&!status)||(prepare&&argc!=5)||(advance&&argc!=4)||(status&&argc!=3))return 2;
+    int prepare=!strcmp(argv[1],"--prepare"),advance=!strcmp(argv[1],"--advance"),status=!strcmp(argv[1],"--status"),archived=!strcmp(argv[1],"--archived-status");
+    if((!prepare&&!advance&&!status&&!archived)||(prepare&&argc!=5)||(advance&&argc!=4)||(status&&argc!=3)||(archived&&argc!=5))return 2;
+    if(archived&&(!token_ok(argv[4])||(strcmp(argv[3],"installed")&&strcmp(argv[3],"abandoned")&&strcmp(argv[3],"rolled-back"))))return 2;
     int u=-1,v=-1,phase=-1;
     if(prepare){u=bit(argv[3]);v=bit(argv[4]);if(u<0||v<0)return 2;}
     if(advance){
@@ -146,10 +166,19 @@ int main(int argc,char **argv){
         if(phase<0)return 2;
     }
     umask(077);
-    int d=open(PARENT,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC),g=-1,h=-1,j=-1,rc=3;
+    int d=open(PARENT,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC),g=-1,h=-1,j=-1,history=-1,rc=3;
     if(!dir_ok(d,0755)||flock(d,LOCK_EX|LOCK_NB))goto out;
-    g=subdir(d,GATE);
-    if(!gate_ok(g,argv[2]))goto out;
+    if(archived){
+        struct stat st;
+        if(!fstatat(d,GATE,&st,AT_SYMLINK_NOFOLLOW)||errno!=ENOENT)goto out;
+        history=subdir(d,HISTORY);
+        if(!dir_ok(history,0700))goto out;
+        g=subdir(history,argv[2]);
+        if(!archived_ok(g,argv[2],argv[3],argv[4]))goto out;
+    }else{
+        g=subdir(d,GATE);
+        if(!gate_ok(g,argv[2]))goto out;
+    }
     h=subdir(d,JOURNAL);
     if(!dir_ok(h,0700))goto out;
     if(prepare){
@@ -163,7 +192,10 @@ int main(int argc,char **argv){
     }else{
         int count=scan(j,argv[2],&u,&v);
         if(count<=0)goto out;
-        if(status){
+        if(archived){
+            if(!reviewed_phase(count,argv[3]))goto out;
+            if(printf("archived_review_required %s %s %d %d\n",argv[3],phases[count-1],u,v)<0||fflush(stdout))goto out;
+        }else if(status){
             if(printf("%s %d %d\n",phases[count-1],u,v)<0||fflush(stdout))goto out;
         }else if(count!=phase||!publish(j,argv[2],phase,u,v))goto out;
     }
@@ -172,6 +204,7 @@ out:
     if(j>=0)close(j);
     if(h>=0)close(h);
     if(g>=0)close(g);
+    if(history>=0)close(history);
     if(d>=0)close(d);
     return rc;
 }
