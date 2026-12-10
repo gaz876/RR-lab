@@ -26,4 +26,7 @@ jobs:
           cmake -S upstream-usign -B "$RUNNER_TEMP/usign" -DUSE_LIBUBOX=OFF
           cmake --build "$RUNNER_TEMP/usign" -j2
       - name: Verify signed synthetic update fixtures
-        run: RR_USIGN="$RUNNER_TEMP/usign/usign" python3 lab/update/contract.test.py
+        run: |
+          export RR_USIGN="$RUNNER_TEMP/usign/usign"
+          python3 lab/update/contract.test.py
+          python3 lab/update/download.test.py
