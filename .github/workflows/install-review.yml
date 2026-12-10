@@ -1,0 +1,19 @@
+name: Offline installation acceptance model
+on:
+  push:
+    paths:
+      - 'lab/install-review/**'
+      - 'lab/update/contract.py'
+      - '.github/workflows/install-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 lab/install-review/install-review.test.py
