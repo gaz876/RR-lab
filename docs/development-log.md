@@ -233,3 +233,8 @@ Host CI 48597334104 PASS; SDK integration 48597333981 still pending at inspectio
 ## Practical first device pilot
 
 Return to integrated deliverable; defer further installer hardening until device baseline. Archived recovery host 48597682884 PASS. SDK 48596136622 PASS both r4 artifacts, IPK 16430150633 and APK 16428473128, unexpired at inspection; exact newer locked SDK cycle 48597333981 still in progress. Added owner-run local-only pilot wrapper and docs/first-device-pilot.md: check existing inert r4, dedicated account, paths, no gate or registered RR services; optional exclusive initial local=1/cloud=0 configuration and private cache; one real packaged --local-only sample. No cloud, autostart, package install, activation, account creation or network changes. Synthetic fixture tests pending. Vendor trust/ABI and physical sample unverified; read-only LuCI and reboot cache are next practical tasks. No router/cloud changes.
+
+
+## First read-only LuCI pilot
+
+Local pilot host 48599385646 PASS; exact integrated SDK cycle 48597333981 PASS APK/IPK. New owner-run lab/pilot/luci-pilot.sh checks local-only consent and sample metadata, fixed four source/destination paths and safe parents, preflights all collisions, publishes via same-directory no-replace hard link, verifies exact bytes. No RPC reload or start, no writable RPC, network, updater or cloud. Partial activation requires local review, no automated deletion or power-loss durability claim. Host fixture uses actual packaged template bytes and disposable paths; target LuCI/rpcd access still unverified. Next local scheduler boot cache recreation and device verification. CI pending. No router/cloud changes.
