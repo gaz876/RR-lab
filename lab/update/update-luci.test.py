@@ -11,7 +11,11 @@ with tempfile.TemporaryDirectory(prefix="rr-update-ui-") as raw:
     store=conf/"store";store.mkdir(mode=0o700)
     marker=conf/"enabled"
     build=pathlib.Path(os.environ["RR_UCODE_BUILD"])
-    src=(ROOT/"luci/root/usr/share/rpcd/ucode/rr.update.control").read_text().replace("'/etc/rr-update'",json.dumps(str(conf))).replace("'/tmp/rr-update-protected'",json.dumps(str(tmp)))
+    helper=d/"rr-update-policy"
+    source=(ROOT/"rr-update-policy.c").read_text().replace('"/etc/rr-update"','"'+str(conf)+'"').replace('"rrupdate"','"nobody"')
+    (d/"policy.c").write_text(source)
+    subprocess.run(["cc","-std=c11","-O2","-Wall","-Wextra","-Werror",str(d/"policy.c"),"-o",str(helper)],check=True)
+    src=(ROOT/"luci/root/usr/share/rpcd/ucode/rr.update.control").read_text().replace("'/etc/rr-update'",json.dumps(str(conf))).replace("'/tmp/rr-update-protected'",json.dumps(str(tmp))).replace("/usr/libexec/rr-diagnostics-v3/lab/update/rr-update-policy",str(helper))
     src=src[:src.rindex("return {'rr.update.control'")]+"""
 import { stdin } from 'fs';
 let request=json(stdin.read(2048));
@@ -41,6 +45,15 @@ printf('%J\\n',request===null?status():setPolicy(request));
     assert call()["policy"]=="review_required"
     assert call({"enabled":True})==dict(ok=False,state="review_required")
     assert nextfile.read_text()=="interrupted";nextfile.unlink()
+    assert not (conf/".policy-value").exists() and not nextfile.exists()
+    # Abandoned transaction cannot be silently resumed or overwritten.
+    (conf/".policy-value").write_text("interrupted")
+    assert call()["policy"]=="review_required"
+    assert call({"enabled":True})==dict(ok=False,state="review_required")
+    (conf/".policy-value").unlink()
+    assert subprocess.run([str(helper),"--enable"],user=u.pw_uid,group=u.pw_gid,extra_groups=[],capture_output=True).returncode==2
+    assert subprocess.run([str(helper),"--unknown"],capture_output=True).returncode==2
+    assert call({"enabled":False})==dict(ok=True,state="disabled")
     marker.chmod(0o644);assert call({"enabled":True})==dict(ok=False,state="unavailable")
     marker.unlink();outside=d/"outside";outside.write_text("unchanged");marker.symlink_to(outside)
     assert call({"enabled":True})==dict(ok=False,state="unavailable") and outside.read_text()=="unchanged"

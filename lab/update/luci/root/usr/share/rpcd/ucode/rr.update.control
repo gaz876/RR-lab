@@ -1,5 +1,5 @@
-// Separate update consent, no command execution, networking or installer.
-import { lstat, readfile, open, chmod, chown, rename } from 'fs';
+// Separate update consent. Only two fixed native helper invocations; no arbitrary commands, networking or installer.
+import { lstat, readfile, popen } from 'fs';
 const directory='/etc/rr-update';
 const volatile='/tmp/rr-update-protected';
 const marker=directory+'/enabled',next=directory+'/.enabled-next';
@@ -39,7 +39,7 @@ function status(){
     try{
         let d=config();
         if(d===null)return {policy:'unavailable',storage:'unavailable',clock:'unknown'};
-        let policy=lstat(next)!==null?'review_required':d.value==='1\n'?'enabled':'disabled';
+        let policy=(lstat(next)!==null||lstat(directory+'/.policy-value')!==null)?'review_required':d.value==='1\n'?'enabled':'disabled';
         // Presence is NOT proof of a trusted clock, active service, or valid package.
         let clock=rootdir(volatile)&&rootfile(volatile+'/clock',128)?'anchor_present':'anchor_missing';
         return {policy:policy,storage:storage(),clock:clock};
@@ -50,18 +50,12 @@ function setPolicy(args){
     try{
         let d=config();
         if(d===null)return {ok:false,state:'unavailable'};
-        if(lstat(next)!==null)return {ok:false,state:'review_required'};
-        // An enable is consent only; runtime still independently verifies all facts.
-        let value=args.enabled?'1\n':'0\n';
-        if(d.value===value)return {ok:true,state:status().policy};
-        let fp=open(next,'wx',384);
-        if(fp===null)return {ok:false,state:'review_required'};
-        let written=fp.write(value);
-        fp.close();
-        if(written!==2||!chown(next,0,d.gid)||!chmod(next,416))return {ok:false,state:'write_failed'};
-        let s=lstat(next);
-        if(type(s)!='object'||s.type!=='file'||s.uid!==0||s.gid!==d.gid||s.mode!==416||s.nlink!==1||s.size!==2||readfile(next,3)!==value)return {ok:false,state:'write_failed'};
-        if(!rename(next,marker))return {ok:false,state:'write_failed'};
+        if(lstat(next)!==null||lstat(directory+'/.policy-value')!==null)return {ok:false,state:'review_required'};
+        // Fixed literal commands only, no user-controlled shell text or path.
+        let proc=popen(args.enabled?'/usr/libexec/rr-diagnostics-v3/lab/update/rr-update-policy --enable':'/usr/libexec/rr-diagnostics-v3/lab/update/rr-update-policy --disable','r');
+        if(proc===null)return {ok:false,state:'write_failed'};
+        let rc=proc.close();
+        if(rc!==0)return {ok:false,state:rc===6?'review_required':'write_failed'};
         let state=status().policy;
         return {ok:state===(args.enabled?'enabled':'disabled'),state:state};
     }catch(e){return {ok:false,state:'write_failed'};}

@@ -2,6 +2,7 @@ name: OpenWrt update target verifier
 on:
   push:
     paths:
+      - 'lab/update/rr-update-policy.c'
       - 'lab/update/luci/**'
       - 'lab/update/update-luci.test.py'
       - 'lab/update/update-luci.test.mjs'
