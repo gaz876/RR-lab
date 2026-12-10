@@ -274,12 +274,11 @@ jobs:
           python3 "$GITHUB_WORKSPACE/lab/install-review/native-supervisor-sdk.py" "$lab" "$EXTENSION"
           test -f "$root/etc/rr-install-in-progress/transaction.sha256"
           test "$(find "$lab/supervisor-journal" -type f | wc -l)" -eq 5
-          test "$(cat "$base/fixture-r5")" = synthetic-successor
+          test "$(cat "$lab/native-cycle-complete")" = fixture-upgrade-rollback-verified
+          test "$(find "$lab/native-meta/etc/rr-install-journal" -type f | wc -l)" -eq 6
           if [ "$EXTENSION" = ipk ]; then
-            "${manager[@]}" --force-downgrade install "$package"
             "${manager[@]}" list-installed | sort > "$lab/after.list"
           else
-            "${manager[@]}" add "$package"
             "$host/apk" --root "$root" --no-network --arch aarch64_cortex-a53 list -I | sort > "$lab/after.list"
           fi
           cmp "$lab/before.list" "$lab/after.list"

@@ -4,7 +4,7 @@
 Runs exclusively in a disposable SDK root. Service states, owner approval and
 native acceptance evidence are fixtures, not production trust. Never deployed.
 """
-import hashlib,json,os,pathlib,re,subprocess,sys,tempfile
+import fcntl,hashlib,json,os,pathlib,re,subprocess,sys,tempfile
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"update"))
 from contract import FIELDS,PACKAGE,ARCH,TARGET,CHANNEL
 from supervisor_fixture import run_fixture
@@ -43,6 +43,7 @@ def main():
         native=["/usr/bin/fakeroot",str(host/"opkg"),"-f",str(lab/"opkg.conf"),"--offline-root",str(root),"--force-postinstall","--add-dest","root:/","--add-arch","all:100","--add-arch",ARCH+":200"]
         query=native+["list-installed"]
         install=native+["install",str(candidate)]
+        rollback_cmd=native+["--force-downgrade","install",str(old)]
         env=dict(os.environ,IPKG_NO_SCRIPT="1",IPKG_INSTROOT=str(root),TMPDIR=str(root/"tmp"))
     else:
         fw,ow,manager="4.6.4","25.12.6","apk"
@@ -52,10 +53,40 @@ def main():
         query=native+["list","-I"]
         # These unsigned synthetic dependency fixtures require the lab-only flag.
         install=native+["--no-scripts","--no-logfile","--allow-untrusted","add",str(candidate)]
+        rollback_cmd=native+["--no-scripts","--no-logfile","--allow-untrusted","add",str(old)]
         env=os.environ.copy()
     require(candidate.is_file() and not candidate.is_symlink() and candidate.resolve()==candidate)
+    # Compile native metadata helpers for THIS disposable SDK root only.
+    # Substitute owner checks to the non-root CI runner; production source and
+    # ARM64 binaries retain their root-only contract.
+    meta=lab/"native-meta";meta.mkdir(mode=0o700)
+    etc=meta/"etc";etc.mkdir(mode=0o755)
+    native_journal=etc/"rr-install-journal";native_journal.mkdir(mode=0o700)
+    source_dir=pathlib.Path(__file__).resolve().parent
+    for name in ("rr-install-gate","rr-install-journal"):
+        source=(source_dir/(name+".c")).read_text()
+        require(source.count('"/etc"')==1 and "getuid()||geteuid()" in source)
+        source=source.replace('"/etc"','"'+str(etc)+'"')
+        source=source.replace("getuid()||geteuid()","!getuid()||getuid()!=geteuid()||getgid()!=getegid()")
+        source=source.replace("!s.st_uid&&!s.st_gid","s.st_uid==geteuid()&&s.st_gid==getegid()")
+        source=source.replace("s.st_uid||s.st_gid","s.st_uid!=geteuid()||s.st_gid!=getegid()")
+        c=meta/(name+".c");c.write_text(source)
+        subprocess.run(["cc","-std=c11","-O2","-Wall","-Wextra","-Werror",str(c),"-o",str(meta/name)],check=True,timeout=30)
+    session=os.open(native_journal,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    fcntl.flock(session,fcntl.LOCK_EX|fcntl.LOCK_NB)
     def call(args):
-        return subprocess.run(args,env=env,check=True,capture_output=True,timeout=60).stdout
+        # The real package-manager child receives the same locked description.
+        return subprocess.run(args,env=env,check=True,capture_output=True,timeout=60,pass_fds=(session,)).stdout
+    def native_meta(name,*args):
+        return call([str(meta/name),*args]).decode("ascii").strip()
+    def locked_session():
+        fd=os.open(native_journal,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:return True
+            return False
+        finally:os.close(fd)
+    require(locked_session())
     def listing():
         rows=call(query).decode("ascii").splitlines()
         package=[x for x in rows if x.startswith(PACKAGE+(" - " if ext=="ipk" else "-"))]
@@ -97,6 +128,10 @@ def main():
         calls=0
         def services(self):return {"rr-update":"absent","rr-diagnostics-v3":"absent"}
         def prepare(self,token,tx,before):
+            require(locked_session())
+            native_meta("rr-install-gate","--hold",token)
+            native_meta("rr-install-journal","--prepare",token,"0","0")
+            self.token=token
             gate.mkdir(mode=0o700)
             fd=os.open(gate.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
             try:os.fsync(fd)
@@ -112,7 +147,8 @@ def main():
         def revalidate(self,t,tx,f):
             return self.gate(t) and t==binding(tx) and listing()==("0.1.0-r4",others) and sha(old)==rollback and sha(candidate)==digest and owners_unchanged() and f==floor
         def install(self,t,tx,blob):
-            require(self.calls==0 and self.gate(t) and blob==candidate.read_bytes())
+            require(self.calls==0 and self.gate(t) and blob==candidate.read_bytes() and locked_session())
+            require(native_meta("rr-install-journal","--status",t)=="manager_started 0 0")
             self.calls+=1
             call(install)
             return True
@@ -141,12 +177,41 @@ def main():
         journal=pathlib.Path(rawroot);journal.chmod(0o700)
         write_new(journal/".disposable",b"disposable")
         adapter=Adapter()
-        result=run_fixture(journal,raw,sf.read_bytes(),payload,local,evidence,approval,1800000001,floor,pub,usign,adapter)
+        def checkpoint(phase):
+            require(locked_session())
+            if phase=="services_stopped":
+                native_meta("rr-install-journal","--advance",adapter.token,"stop_started")
+                native_meta("rr-install-journal","--advance",adapter.token,"services_stopped")
+            elif phase in ("manager_started","manager_finished","health_verified"):
+                native_meta("rr-install-journal","--advance",adapter.token,phase)
+        result=run_fixture(journal,raw,sf.read_bytes(),payload,local,evidence,approval,1800000001,floor,pub,usign,adapter,checkpoint)
         require(adapter.calls==1 and status_fixture(journal)=="recorded_complete" and adapter.gate(result["binding"]))
         require(result["state"]=="eligible_for_owner_release_review")
         # Retain exact journal in disposable SDK lab for subsequent rollback check.
         target=lab/"supervisor-journal";target.mkdir(mode=0o700)
         for record in sorted(journal.glob("*.json")):write_new(target/record.name,record.read_bytes())
         require(len(list(target.iterdir()))==5)
-    print("Signed supervisor invoked native SDK manager exactly once; gate held, five journal records, real package state verified")
+        token=result["binding"]
+        require(native_meta("rr-install-journal","--status",token)=="health_verified 0 0")
+        require(len(list((native_journal/token).iterdir()))==6)
+        require(native_meta("rr-install-gate","--check",token)=="")
+        require(locked_session() and adapter.gate(token) and sha(old)==rollback)
+        # Explicit test-only rollback while still holding the same session.
+        # Production recovery requires independent owner review; no automatic
+        # rollback policy or gate archive is implied by this fixture.
+        call(rollback_cmd)
+        require(listing()==("0.1.0-r4",others) and owners_unchanged() and adapter.gate(token))
+        restored=set()
+        for p in base.rglob("*"):
+            require(not p.is_symlink() and (p.is_dir() or p.is_file()))
+            if p.is_file():
+                restored.add((p.relative_to(base).as_posix(),sha(p)))
+        original=set()
+        for line in (lab/"r4-files.sha256").read_text().splitlines():
+            digest,path=line.split("  ./",1);original.add((path,digest))
+        require(restored==original and len(restored)==58 and locked_session())
+        native_meta("rr-install-gate","--check",token)
+        write_new(lab/"native-cycle-complete",b"fixture-upgrade-rollback-verified\n")
+    os.close(session)
+    print("Signed supervisor invoked native SDK manager exactly once; six native journal records and exact rollback verified in one locked fixture session")
 if __name__=="__main__":main()
