@@ -30,5 +30,6 @@ jobs:
           python3 lab/install-review/install-journal.test.py
           python3 lab/install-review/service-review.test.py
           sudo python3 lab/install-review/install-gate.test.py
+          sudo python3 lab/install-review/native-install-journal.test.py
           python3 lab/install-review/recovery-review.test.py
           RR_USIGN="$RUNNER_TEMP/rr-usign/usign" python3 lab/install-review/supervisor-fixture.test.py

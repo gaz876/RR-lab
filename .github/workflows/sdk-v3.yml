@@ -5,7 +5,14 @@ on:
       - '.github/workflows/sdk-v3.yml'
       - 'lab/luci/package/Makefile'
       - 'lab/update/**'
-      - 'lab/install-review/**'
+      - 'lab/install-review/native-supervisor-sdk.py'
+      - 'lab/install-review/make-rollback-ipk.py'
+      - 'lab/install-review/supervisor_fixture.py'
+      - 'lab/install-review/install_review.py'
+      - 'lab/install-review/install_journal.py'
+      - 'lab/install-review/service_review.py'
+      - 'lab/install-review/recovery_review.py'
+      - 'lab/luci/**'
   workflow_dispatch:
 permissions:
   contents: read
