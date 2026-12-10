@@ -1,0 +1,12 @@
+{
+  "luci-app-rr-diagnostics": {
+    "description": "Read sanitized local diagnostics only",
+    "read": {
+      "ubus": {
+        "rr.diagnostics": [
+          "status"
+        ]
+      }
+    }
+  }
+}
