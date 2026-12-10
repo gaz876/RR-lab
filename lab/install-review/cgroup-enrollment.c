@@ -55,9 +55,8 @@ static int contains_pid(const char *b,int n,pid_t pid){
     }
     return found==1;
 }
-int main(int argc,char **argv){
-    if(argc!=2||getuid()||geteuid())return 2;
-    const char *service=argv[1];
+static int check_enrollment(const char *service){
+    if(getuid()||geteuid())return 2;
     if(strcmp(service,"rr-update")&&strcmp(service,"rr-diagnostics-v3"))return 2;
     int rc=3,p=-1,self=-1,c=-1,root=-1,services=-1,s=-1,i=-1,procs=-1;
     struct stat own_ns,init_ns;
@@ -85,7 +84,7 @@ int main(int argc,char **argv){
     /* Reopen membership to reject an observed migration during the check. */
     close(c);c=child(self,"cgroup",0,PROCMAGIC);
     if(c<0||!membership(buf,read_all(c,buf,sizeof(buf)),service))goto out;
-    puts("observed_enrolled");rc=0;
+    rc=0;
 out:
     if(procs>=0)close(procs);
     if(i>=0)close(i);
@@ -97,3 +96,12 @@ out:
     if(p>=0)close(p);
     return rc;
 }
+
+#ifndef RR_ENROLLMENT_LIBRARY
+int main(int argc,char **argv){
+    if(argc!=2)return 2;
+    int rc=check_enrollment(argv[1]);
+    if(!rc)puts("observed_enrolled");
+    return rc;
+}
+#endif
