@@ -67,6 +67,7 @@ def main():
         require(match is not None)
         return match[1],sorted(x for x in rows if x!=package[0])
     before,others=listing();require(before=="0.1.0-r4")
+    prior_dirs={p.relative_to(base).as_posix() for p in base.rglob('*') if p.is_dir() and not p.is_symlink()}
     payload=candidate.read_bytes();require(0<len(payload)<=2*1024*1024)
     rollback=sha(old);digest=sha(candidate)
     # Independent host verifier, temporary test keys. No release artifact emitted.
@@ -117,7 +118,25 @@ def main():
             return True
         def installed(self):return listing()[0]
         def preflight(self,t,tx,f):
-            return self.gate(t) and t==binding(tx) and listing()==("0.1.0-r5",others) and (base/"fixture-r5").read_bytes()==b"synthetic-successor\n" and list(base.iterdir())==[base/"fixture-r5"] and owners_unchanged() and sha(old)==rollback and f==floor
+            # opkg's remove_obsolesced_files skips directories; allow only
+            # preexisting empty directory paths, never extra files or links.
+            found=set();dirs=set();unsafe=[]
+            for p in base.rglob("*"):
+                rel=p.relative_to(base).as_posix()
+                if p.is_symlink():unsafe.append(rel)
+                elif p.is_dir():dirs.add(rel)
+                elif p.is_file():found.add(rel)
+                else:unsafe.append(rel)
+            marker=base/"fixture-r5"
+            checks=dict(gate=self.gate(t),binding=t==binding(tx),installed=listing()==("0.1.0-r5",others),
+                exact_files=found=={"fixture-r5"} and not unsafe,
+                known_dirs=dirs<=prior_dirs if ext=="ipk" else not dirs,
+                marker=marker.is_file() and not marker.is_symlink() and marker.read_bytes()==b"synthetic-successor\n",
+                owners=owners_unchanged(),rollback=sha(old)==rollback,floor=f==floor)
+            print("Native post-install checks:",json.dumps(checks,sort_keys=True),flush=True)
+            if not all(checks.values()):
+                print("Fixture tree:",json.dumps(dict(files=sorted(found),dirs=sorted(dirs),unsafe=sorted(unsafe)),sort_keys=True),flush=True)
+            return all(checks.values())
     with tempfile.TemporaryDirectory(prefix="rr-install-fixture-",dir="/tmp") as rawroot:
         journal=pathlib.Path(rawroot);journal.chmod(0o700)
         write_new(journal/".disposable",b"disposable")

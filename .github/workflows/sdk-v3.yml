@@ -12,6 +12,8 @@ on:
       - 'lab/install-review/install_journal.py'
       - 'lab/install-review/service_review.py'
       - 'lab/install-review/recovery_review.py'
+      - 'lab/install-review/rr-install-gate.c'
+      - 'lab/install-review/rr-install-journal.c'
       - 'lab/luci/**'
   workflow_dispatch:
 permissions:
@@ -104,6 +106,25 @@ jobs:
           printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c -
           mkdir "$RUNNER_TEMP/sdk"
           tar --zstd -xf "$archive" -C "$RUNNER_TEMP/sdk" --strip-components=1
+      - name: Cross-compile independent gate and journal for ARM64
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/sdk"
+          mapfile -t compilers < <(find "$sdk/staging_dir" -path '*/toolchain-*/bin/aarch64-openwrt-linux-musl-gcc' \( -type f -o -type l \))
+          test "${#compilers[@]}" -eq 1
+          cc="${compilers[0]}"
+          export STAGING_DIR="$sdk/staging_dir"
+          export PATH="$(dirname "$cc"):$PATH"
+          mkdir "$RUNNER_TEMP/rr-native-install"
+          for name in rr-install-gate rr-install-journal; do
+            bin="$RUNNER_TEMP/rr-native-install/$name"
+            "$cc" -std=c11 -Os -Wall -Wextra -Werror "$GITHUB_WORKSPACE/lab/install-review/$name.c" -o "$bin"
+            readelf -h "$bin" | grep -Eq 'Machine:.*AArch64'
+            readelf -l "$bin" | grep -F 'ld-musl-aarch64.so.1'
+            test ! -u "$bin" && test ! -g "$bin"
+            sha256sum "$bin"
+          done
+          printf 'Independent ARM64 gate and journal compiled; not packaged or deployed\n'
       - name: Build only laboratory diagnostic package
         env:
           EXTENSION: ${{ matrix.extension }}
