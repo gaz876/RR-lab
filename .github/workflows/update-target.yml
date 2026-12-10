@@ -2,6 +2,9 @@ name: OpenWrt update target verifier
 on:
   push:
     paths:
+      - 'lab/update/rr-time-fetch.c'
+      - 'lab/update/rr-time-refresh.sh'
+      - 'lab/update/update-time-transport.test.py'
       - 'lab/update/time-worker.mjs'
       - 'lab/update/time-worker.test.mjs'
       - 'lab/update/rr-time-anchor.sh'
@@ -86,6 +89,8 @@ jobs:
           sh -n lab/update/recover.sh
           sh -n lab/update/rr-update.init
           sudo python3 lab/update/update-boot.test.py
+          sh -n lab/update/rr-time-refresh.sh
+          sudo python3 lab/update/update-time-transport.test.py
           sh -n lab/update/rr-time-anchor.sh
           sudo env RR_USIGN="$RUNNER_TEMP/usign/usign" python3 lab/update/update-time.test.py
           RR_USIGN="$RUNNER_TEMP/usign/usign" node --test lab/update/time-worker.test.mjs
