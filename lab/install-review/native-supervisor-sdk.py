@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""CI-only native manager adapter. Synthetic r5, real SDK r4 rollback target.
+
+Runs exclusively in a disposable SDK root. Service states, owner approval and
+native acceptance evidence are fixtures, not production trust. Never deployed.
+"""
+import hashlib,json,os,pathlib,re,subprocess,sys,tempfile
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"update"))
+from contract import FIELDS,PACKAGE,ARCH,TARGET,CHANNEL
+from supervisor_fixture import run_fixture
+from install_journal import status_fixture
+from recovery_review import binding
+
+def require(ok):
+    if not ok:raise ValueError("invalid_native_fixture")
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def write_new(path,raw):
+    with path.open("xb") as f:
+        os.fchmod(f.fileno(),0o600);f.write(raw);f.flush();os.fsync(f.fileno())
+    fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+
+def main():
+    require(len(sys.argv)==3 and os.environ.get("GITHUB_ACTIONS")=="true" and os.geteuid()!=0)
+    runner=pathlib.Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+    lab=pathlib.Path(sys.argv[1])
+    require(lab.is_absolute() and lab.resolve(strict=True)==lab and lab.parent==runner and lab.name.startswith("rr-package-test."))
+    ext=sys.argv[2];require(ext in ("ipk","apk"))
+    root=lab/"root";require(root.is_dir() and root.resolve()==root)
+    base=root/"usr/libexec/rr-diagnostics-v3"
+    require(base.is_dir() and base.resolve()==base)
+    host=runner/"sdk/staging_dir/host/bin"
+    previous=list((runner/"package-artifact").glob("*."+ext));require(len(previous)==1)
+    old=previous[0];require(old.is_file() and not old.is_symlink())
+    if ext=="ipk":
+        fw,ow,manager="3.12.4","24.10.8","opkg"
+        candidate=lab/"rr-diagnostics-v3_0.1.0-r5_aarch64_cortex-a53.ipk"
+        require((lab/"opkg.conf").read_bytes()==b"")
+        native=["/usr/bin/fakeroot",str(host/"opkg"),"-f",str(lab/"opkg.conf"),"--offline-root",str(root),"--force-postinstall","--add-dest","root:/","--add-arch","all:100","--add-arch",ARCH+":200"]
+        query=native+["list-installed"]
+        install=native+["install",str(candidate)]
+        env=dict(os.environ,IPKG_NO_SCRIPT="1",IPKG_INSTROOT=str(root),TMPDIR=str(root/"tmp"))
+    else:
+        fw,ow,manager="4.6.4","25.12.6","apk"
+        candidate=lab/"rr-diagnostics-v3-r5.apk"
+        require((root/"etc/apk/repositories").read_bytes()==b"")
+        native=[str(host/"apk"),"--root",str(root),"--no-network","--arch",ARCH]
+        query=native+["list","-I"]
+        # These unsigned synthetic dependency fixtures require the lab-only flag.
+        install=native+["--no-scripts","--no-logfile","--allow-untrusted","add",str(candidate)]
+        env=os.environ.copy()
+    require(candidate.is_file() and not candidate.is_symlink() and candidate.resolve()==candidate)
+    def call(args):
+        return subprocess.run(args,env=env,check=True,capture_output=True,timeout=60).stdout
+    def listing():
+        rows=call(query).decode("ascii").splitlines()
+        package=[x for x in rows if x.startswith(PACKAGE+(" - " if ext=="ipk" else "-"))]
+        require(len(package)==1)
+        if ext=="ipk":
+            match=re.fullmatch(PACKAGE+r" - (0\.1\.0-r[45])",package[0])
+        else:
+            match=re.fullmatch(PACKAGE+r"-(0\.1\.0-r[45]) "+ARCH+r"(?: .*)?",package[0])
+        require(match is not None)
+        return match[1],sorted(x for x in rows if x!=package[0])
+    before,others=listing();require(before=="0.1.0-r4")
+    payload=candidate.read_bytes();require(0<len(payload)<=2*1024*1024)
+    rollback=sha(old);digest=sha(candidate)
+    # Independent host verifier, temporary test keys. No release artifact emitted.
+    usign=str(runner/"rr-native-usign/usign")
+    keydir=lab/"supervisor-keys";keydir.mkdir(mode=0o700)
+    pub=keydir/"public";sec=keydir/"secret"
+    call([usign,"-G","-p",str(pub),"-s",str(sec)])
+    m=dict(schema="1",channel=CHANNEL,package=PACKAGE,version="0.1.0-5",sequence="5",
+        issued="1800000000",expires="1800000300",firmware=fw,openwrt=ow,target=TARGET,
+        arch=ARCH,manager=manager,asset=f"{PACKAGE}-0.1.0-5-{fw}-{ARCH}.{ext}",
+        size=str(len(payload)),sha256=digest,commit="a"*40)
+    raw="".join(f"{key}={m[key]}\n" for key in FIELDS).encode()
+    mf=keydir/"manifest";sf=keydir/"signature";write_new(mf,raw)
+    call([usign,"-S","-s",str(sec),"-m",str(mf),"-x",str(sf)])
+    local=dict(firmware=fw,openwrt=ow,target=TARGET,arch=ARCH,manager=manager,package=PACKAGE,
+               installed_version="0.1.0-4",clock_trusted=True)
+    evidence=dict(manager=manager,package=PACKAGE,version="0.1.0-r5",arch=ARCH,sha256=digest,
+        signature_verified=True,layout_verified=True,dependencies_satisfied=True,other_changes=[],
+        rollback_sha256=rollback,rollback_version="0.1.0-r4") # SYNTHETIC acceptance only
+    approval=dict(manifest_sha256=hashlib.sha256(raw).hexdigest(),payload_sha256=digest,
+                  rollback_sha256=rollback,firmware=fw,installed_version="0.1.0-4",sequence=5)
+    floor=dict(firmware=fw,sequence=5,version="0.1.0-5",manifest_sha256=approval["manifest_sha256"])
+    gate=root/"etc/rr-install-in-progress"
+    def owners_unchanged():
+        return all((root/"etc"/name/"owner-fixture").read_bytes()==b"synthetic\n" for name in ("rr-update","rr-diagnostics"))
+    class Adapter:
+        calls=0
+        def services(self):return {"rr-update":"absent","rr-diagnostics-v3":"absent"}
+        def prepare(self,token,tx,before):
+            gate.mkdir(mode=0o700)
+            fd=os.open(gate.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+            try:os.fsync(fd)
+            finally:os.close(fd)
+            write_new(gate/"transaction.sha256",(token+"\n").encode())
+            write_new(lab/"supervisor-prior.json",json.dumps(before,sort_keys=True).encode()+b"\n")
+            return True
+        def gate(self,t):
+            return gate.is_dir() and not gate.is_symlink() and (gate/"transaction.sha256").read_bytes()==(t+"\n").encode()
+        def stop(self,n):raise AssertionError("no service was started in SDK root")
+        def locks_clear(self):return True # no target processes in SDK root
+        def independent(self):return True
+        def revalidate(self,t,tx,f):
+            return self.gate(t) and t==binding(tx) and listing()==("0.1.0-r4",others) and sha(old)==rollback and sha(candidate)==digest and owners_unchanged() and f==floor
+        def install(self,t,tx,blob):
+            require(self.calls==0 and self.gate(t) and blob==candidate.read_bytes())
+            self.calls+=1
+            call(install)
+            return True
+        def installed(self):return listing()[0]
+        def preflight(self,t,tx,f):
+            return self.gate(t) and t==binding(tx) and listing()==("0.1.0-r5",others) and (base/"fixture-r5").read_bytes()==b"synthetic-successor\n" and list(base.iterdir())==[base/"fixture-r5"] and owners_unchanged() and sha(old)==rollback and f==floor
+    with tempfile.TemporaryDirectory(prefix="rr-install-fixture-",dir="/tmp") as rawroot:
+        journal=pathlib.Path(rawroot);journal.chmod(0o700)
+        write_new(journal/".disposable",b"disposable")
+        adapter=Adapter()
+        result=run_fixture(journal,raw,sf.read_bytes(),payload,local,evidence,approval,1800000001,floor,pub,usign,adapter)
+        require(adapter.calls==1 and status_fixture(journal)=="recorded_complete" and adapter.gate(result["binding"]))
+        require(result["state"]=="eligible_for_owner_release_review")
+        # Retain exact journal in disposable SDK lab for subsequent rollback check.
+        target=lab/"supervisor-journal";target.mkdir(mode=0o700)
+        for record in sorted(journal.glob("*.json")):write_new(target/record.name,record.read_bytes())
+        require(len(list(target.iterdir()))==5)
+    print("Signed supervisor invoked native SDK manager exactly once; gate held, five journal records, real package state verified")
+if __name__=="__main__":main()

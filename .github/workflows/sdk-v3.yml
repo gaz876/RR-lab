@@ -5,7 +5,7 @@ on:
       - '.github/workflows/sdk-v3.yml'
       - 'lab/luci/package/Makefile'
       - 'lab/update/**'
-      - 'lab/install-review/make-rollback-ipk.py'
+      - 'lab/install-review/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -124,6 +124,16 @@ jobs:
           (cd "$RUNNER_TEMP/package-artifact" && sha256sum * > SHA256SUMS)
           printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/package-artifact/SOURCE_COMMIT"
           printf 'Laboratory package built; no deployment or release\n'
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: openwrt/usign
+          ref: f1f65026a94137c91b5466b149ef3ea3f20091e9
+          path: upstream-native-usign
+          persist-credentials: false
+      - name: Build pinned manifest verifier for integrated SDK fixture
+        run: |
+          cmake -S upstream-native-usign -B "$RUNNER_TEMP/rr-native-usign" -DUSE_LIBUBOX=OFF
+          cmake --build "$RUNNER_TEMP/rr-native-usign" -j2
       - name: Test package installation and removal in disposable root
         env:
           EXTENSION: ${{ matrix.extension }}
@@ -227,13 +237,12 @@ jobs:
           printf '%s\n' synthetic-successor > "$lab/successor/usr/libexec/rr-diagnostics-v3/fixture-r5"
           if [ "$EXTENSION" = ipk ]; then
             python3 "$GITHUB_WORKSPACE/lab/install-review/make-rollback-ipk.py" "$lab/successor" "$lab/rr-diagnostics-v3_0.1.0-r5_aarch64_cortex-a53.ipk"
-            "${manager[@]}" install "$lab/rr-diagnostics-v3_0.1.0-r5_aarch64_cortex-a53.ipk"
-            "${manager[@]}" list-installed rr-diagnostics-v3 | grep -Fx 'rr-diagnostics-v3 - 0.1.0-r5'
           else
             "$host/apk" mkpkg --info 'name:rr-diagnostics-v3' --info 'version:0.1.0-r5' --info 'arch:aarch64_cortex-a53' --files "$lab/successor" --output "$lab/rr-diagnostics-v3-r5.apk"
-            "${manager[@]}" add "$lab/rr-diagnostics-v3-r5.apk"
-            "$host/apk" --root "$root" --no-network --arch aarch64_cortex-a53 list -I rr-diagnostics-v3 | grep -E '^rr-diagnostics-v3-0\.1\.0-r5 aarch64_cortex-a53( |$)'
           fi
+          python3 "$GITHUB_WORKSPACE/lab/install-review/native-supervisor-sdk.py" "$lab" "$EXTENSION"
+          test -f "$root/etc/rr-install-in-progress/transaction.sha256"
+          test "$(find "$lab/supervisor-journal" -type f | wc -l)" -eq 5
           test "$(cat "$base/fixture-r5")" = synthetic-successor
           if [ "$EXTENSION" = ipk ]; then
             "${manager[@]}" --force-downgrade install "$package"
