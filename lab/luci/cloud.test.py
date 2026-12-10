@@ -29,7 +29,19 @@ printf('%J\\n',request===null?status():setPolicy(request));
     assert call({"enabled":True})=={"ok":False,"state":"local_disabled"}
     put("v3-enabled","1\n");assert call({"enabled":True})=={"ok":True,"state":"enabled"}
     lab=d/"lab";lab.mkdir();lc=lab/"luci";lc.mkdir();sv=lab/"snapshot-v3";sv.mkdir()
-    bin=d/"bin";bin.mkdir();(bin/"ucode").symlink_to(os.environ["RR_UCODE"])
+    bin=d/"bin";bin.mkdir()
+    # Copy only public CI-built interpreter/modules into disposable accessible fixture.
+    # Never chmod the runner home or change production privileges.
+    wrapper=pathlib.Path(os.environ["RR_UCODE"])
+    build=wrapper.parent.parent/"ucode-build"
+    runtime=d/"runtime";runtime.mkdir(mode=0o755)
+    shutil.copy2(build/"ucode",runtime/"ucode")
+    for lib in build.glob("*.so*"):
+        if lib.is_file():shutil.copy2(lib,runtime/lib.name)
+    (bin/"ucode").write_text('#!/bin/sh\nexport LD_LIBRARY_PATH="'+str(runtime)+'"\nexec "'+str(runtime/'ucode')+'" -L "'+str(runtime/'*.so')+'" "$@"\n')
+    (bin/"ucode").chmod(0o755)
+    probe=subprocess.run([str(bin/"ucode"),"-e","import { stdin } from 'fs'; print('ok');"],user=u.pw_uid,group=u.pw_gid,extra_groups=[],capture_output=True,timeout=4)
+    assert probe.returncode==0 and probe.stdout==b"ok",(probe.returncode,probe.stdout,probe.stderr)
     sync=d/"sync";sync.mkdir(mode=0o700);os.chown(sync,u.pw_uid,u.pw_gid)
     hit=sync/"hit";started=sync/"started";resume=sync/"resume"
     for srcp,dst in [(ROOT/"cache-policy.sh",lc/"cache-policy.sh"),(ROOT/"publish.uc",lc/"publish.uc"),(ROOT.parent/"snapshot-v3/managed-send.sh",sv/"managed-send.sh")]:
