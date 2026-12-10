@@ -1,0 +1,203 @@
+name: OpenWrt SDK v3 package builds
+on:
+  push:
+    paths:
+      - '.github/workflows/sdk-v3.yml'
+      - 'lab/luci/package/Makefile'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sdk-v3-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '24.10.8'
+            gcc: '13.3.0'
+            sha256: d9fd074f281823a3023e8f6a73aaac598018c898ec9ac4d1c507b596930d7482
+            extension: ipk
+          - version: '25.12.6'
+            gcc: '14.3.0'
+            sha256: 1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+            extension: apk
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install host prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip zlib1g-dev file wget zstd fakeroot
+      - name: Restore exact upstream archive cache
+        id: sdk-cache
+        uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7
+        with:
+          path: ${{ runner.temp }}/rr-sdk-cache/sdk.tar.zst
+          key: rr-openwrt-sdk-zst-${{ runner.os }}-${{ matrix.sha256 }}
+      - name: Fetch and verify pinned upstream SDK
+        env:
+          VERSION: ${{ matrix.version }}
+          GCC_VERSION: ${{ matrix.gcc }}
+          SDK_SHA: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          file="openwrt-sdk-$VERSION-mediatek-filogic_gcc-${GCC_VERSION}_musl.Linux-x86_64.tar.zst"
+          path="releases/$VERSION/targets/mediatek/filogic/$file"
+          mkdir -p "$RUNNER_TEMP/rr-sdk-cache"
+          archive="$RUNNER_TEMP/rr-sdk-cache/sdk.tar.zst"
+          verified=0
+          if [ -f "$archive" ] && printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c --status -; then
+            verified=1
+          else
+            # A cache miss/corrupt cache never bypasses the checksum.
+            rm -f "$archive"
+            # RWTH Aachen is listed as a tier-1 mirror in upstream's January 2026
+            # mailing list. Actual availability of these SDK objects is not assumed.
+            # Only the already pinned hash authorizes extraction, never the mirror.
+            for origin in https://ftp.halifax.rwth-aachen.de/openwrt https://downloads.openwrt.org https://openwrt.tetaneutral.net/openwrt; do
+              rc=0
+              printf 'Attempt origin: %s\n' "$origin"
+              curl --fail --silent --show-error --location --http1.1 --proto '=https' --proto-redir '=https' \
+                --connect-timeout 20 --max-time 600 --continue-at - --output "$archive" "$origin/$path" || rc=$?
+              if [ -f "$archive" ] && printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c --status -; then
+                verified=1
+                break
+              fi
+              if [ -f "$archive" ]; then
+                printf 'Retained partial bytes: %s\n' "$(stat -c '%s' "$archive")"
+              fi
+              # Completed corrupt, range-refused or invalid-resume object: reset.
+              if [ "$rc" -eq 0 ] || [ "$rc" -eq 33 ] || [ "$rc" -eq 36 ]; then
+                rm -f "$archive"
+              fi
+            done
+          fi
+          test "$verified" -eq 1
+          printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c -
+      - name: Save verified archive only
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@668228422ae6a00e4ad889ee87cd7109ec5666a7
+        with:
+          path: ${{ runner.temp }}/rr-sdk-cache/sdk.tar.zst
+          key: rr-openwrt-sdk-zst-${{ runner.os }}-${{ matrix.sha256 }}
+      - name: Extract verified archive
+        env:
+          SDK_SHA: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/rr-sdk-cache/sdk.tar.zst"
+          printf '%s  %s\n' "$SDK_SHA" "$archive" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/sdk"
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP/sdk" --strip-components=1
+      - name: Build only laboratory diagnostic package
+        env:
+          EXTENSION: ${{ matrix.extension }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/sdk"
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          mkdir package/rr-diagnostics-v3
+          cp "$GITHUB_WORKSPACE/lab/luci/package/Makefile" package/rr-diagnostics-v3/Makefile
+          cp -r "$GITHUB_WORKSPACE/src" "$GITHUB_WORKSPACE/lab" package/rr-diagnostics-v3/
+          printf '\nCONFIG_PACKAGE_rr-diagnostics-v3=m\n' >> .config
+          make defconfig
+          grep -q '^CONFIG_PACKAGE_rr-diagnostics-v3=m$' .config
+          make -j2 package/rr-diagnostics-v3/compile V=s
+          mapfile -t output < <(find bin -type f -name "rr-diagnostics-v3*.$EXTENSION")
+          test "${#output[@]}" -eq 1
+          test -s "${output[0]}"
+          grep -qx 'PKG_VERSION:=0.1.0' package/rr-diagnostics-v3/Makefile
+          grep -qx 'PKG_RELEASE:=1' package/rr-diagnostics-v3/Makefile
+          sha256sum "${output[0]}"
+          ls -l "${output[0]}"
+          mkdir -p "$RUNNER_TEMP/package-artifact"
+          cp "${output[0]}" "$RUNNER_TEMP/package-artifact/"
+          (cd "$RUNNER_TEMP/package-artifact" && sha256sum * > SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/package-artifact/SOURCE_COMMIT"
+          printf 'Laboratory package built; no deployment or release\n'
+      - name: Test package installation and removal in disposable root
+        env:
+          EXTENSION: ${{ matrix.extension }}
+        run: |
+          set -euo pipefail
+          host="$RUNNER_TEMP/sdk/staging_dir/host/bin"
+          lab="$(mktemp -d "$RUNNER_TEMP/rr-package-test.XXXXXXXX")"
+          trap 'rm -rf "$lab"' EXIT
+          root="$lab/root"
+          mkdir -p "$root" "$root/tmp"
+          package="$(find "$RUNNER_TEMP/package-artifact" -maxdepth 1 -type f -name "*.$EXTENSION")"
+          test -f "$package"
+          if [ "$EXTENSION" = ipk ]; then
+            test -x "$host/opkg"
+            mkdir -p "$root/usr/lib/opkg" "$root/etc"
+            : > "$lab/opkg.conf"
+            # Dependency metadata fixtures only; no real dependency installation.
+            for dep in libc curl ca-bundle ucode ucode-mod-fs ubus; do
+              printf 'Package: %s\nVersion: 999.0\nArchitecture: all\nStatus: install ok installed\n\n' "$dep"
+            done > "$root/usr/lib/opkg/status"
+            export IPKG_NO_SCRIPT=1 IPKG_INSTROOT="$root" TMPDIR="$root/tmp"
+            manager=(/usr/bin/fakeroot "$host/opkg" -f "$lab/opkg.conf" --offline-root "$root" --force-postinstall --add-dest root:/ --add-arch all:100 --add-arch aarch64_cortex-a53:200)
+            "${manager[@]}" install "$package"
+          else
+            test -x "$host/apk"
+            mkdir -p "$root/etc/apk"
+            : > "$root/etc/apk/repositories"
+            fixtures=()
+            # Unsigned synthetic dependency packages, confined to this lab root.
+            for dep in libc curl ca-bundle ucode ucode-mod-fs ubus; do
+              mkdir -p "$lab/$dep/usr/share/lab-fixtures"
+              printf '%s\n' "$dep" > "$lab/$dep/usr/share/lab-fixtures/$dep"
+              "$host/apk" mkpkg --info "name:$dep" --info 'version:999.0-r0' --info 'arch:noarch' --files "$lab/$dep" --output "$lab/$dep.apk"
+              fixtures+=("$lab/$dep.apk")
+            done
+            # APK v3 supports unprivileged database creation in a disposable root.
+            manager=("$host/apk" --root "$root" --no-network --no-scripts --no-logfile --allow-untrusted --arch aarch64_cortex-a53)
+            "${manager[@]}" add --usermode --initdb "${fixtures[@]}" "$package"
+          fi
+          base="$root/usr/libexec/rr-diagnostics-v3"
+          for path in src/sample.sh src/inventory.sh lab/services/collect.sh lab/services/status.uc lab/snapshot/collect.sh lab/snapshot/encode.uc lab/network/collect.sh lab/network/status.uc lab/network/listeners.sh lab/snapshot-v3/collect.sh lab/snapshot-v3/encode.uc lab/snapshot-v3/send-snapshot.sh lab/luci/cache-policy.sh lab/luci/collect-unprivileged.sh lab/luci/publish.sh lab/luci/publish.uc lab/luci/unified-tick.sh lab/luci/unified-loop.sh lab/luci/rr-diagnostics-v3.init lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.control lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.cloud lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics.json lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics.json lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-control.json lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-control.json lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-cloud.json lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-cloud.json lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics.js lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-control.js lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-cloud.js; do
+            test "$(stat -c '%a' "$base/$path")" = 644
+            cmp "$GITHUB_WORKSPACE/$path" "$base/$path"
+            case "$path" in *.sh|*.init) sh -n "$base/$path";; esac
+          done
+          helper="$base/lab/luci/drop-privileges"
+          test "$(stat -c '%a' "$helper")" = 755
+          readelf -h "$helper" | grep -Eq 'Machine:.*AArch64'
+          readelf -l "$helper" | grep -F 'ld-musl-aarch64.so.1'
+          test "$(find "$base" -type f | wc -l)" -eq 32
+          test ! -x "$base/lab/luci/rr-diagnostics-v3.init"
+          test ! -e "$root/usr/share/rpcd/ucode/rr.diagnostics"
+          test ! -e "$root/www/luci-static/resources/view/status/rr-diagnostics.js"
+          test ! -e "$root/etc/init.d/rr-diagnostics-v3"
+          test -z "$(find "$base" -type l -print)"
+          test ! -e "$root/usr/libexec/rr-diagnostics"
+          test ! -e "$root/etc/rr-diagnostics"
+          test -z "$(find "$root/etc" -name '*rr-diagnostics*' -print)"
+          # Leave an owner-file fixture and verify package removal does not touch it.
+          mkdir "$root/etc/rr-diagnostics"
+          printf '%s\n' synthetic > "$root/etc/rr-diagnostics/owner-fixture"
+          if [ "$EXTENSION" = ipk ]; then
+            "${manager[@]}" remove rr-diagnostics-v3
+          else
+            "${manager[@]}" del rr-diagnostics-v3
+          fi
+          test -z "$(find "$root/usr/libexec/rr-diagnostics-v3" -type f -print 2>/dev/null || true)"
+          test "$(cat "$root/etc/rr-diagnostics/owner-fixture")" = synthetic
+          test ! -e "$root/etc/init.d/rr-diagnostics"
+          test ! -e "$root/etc/init.d/rr-diagnostics-v3"
+          test ! -e "$root/usr/share/rpcd/ucode/rr.diagnostics"
+          printf 'Offline manager install/remove passed; synthetic dependencies, scripts disabled, no real device\n'
+      - name: Retain verified lab package for offline inspection
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rr-diagnostics-v3-0.1.0-1-${{ matrix.version }}-${{ matrix.extension }}
+          path: ${{ runner.temp }}/package-artifact/
+          if-no-files-found: error
+          retention-days: 7

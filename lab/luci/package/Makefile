@@ -1,0 +1,80 @@
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=rr-diagnostics-v3
+PKG_VERSION:=0.1.0
+PKG_RELEASE:=1
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
+
+include $(INCLUDE_DIR)/package.mk
+
+define Package/rr-diagnostics-v3
+  SECTION:=utils
+  CATEGORY:=Utilities
+  TITLE:=Inert local and cloud diagnostics v3 candidate
+  DEPENDS:=+libc +curl +ca-bundle +ucode +ucode-mod-fs +ubus
+endef
+
+define Package/rr-diagnostics-v3/description
+  Architecture-specific native helper and inactive diagnostic and LuCI templates.
+  No automatic activation, account creation or configuration.
+endef
+
+define Build/Prepare
+	$(INSTALL_DIR) $(PKG_BUILD_DIR)
+	$(CP) ./lab/luci/drop-privileges.c $(PKG_BUILD_DIR)/
+endef
+
+define Build/Configure
+endef
+
+define Build/Compile
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/drop-privileges.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/drop-privileges
+endef
+
+# Everything including LuCI/rpcd/init templates stays under libexec until owner approval.
+define Package/rr-diagnostics-v3/install
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/src
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/services
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/network
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/luci
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/ucode
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/acl.d
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/luci/menu.d
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/www/luci-static/resources/view/status
+	$(INSTALL_DATA) ./src/sample.sh $(1)/usr/libexec/rr-diagnostics-v3/src/sample.sh
+	$(INSTALL_DATA) ./src/inventory.sh $(1)/usr/libexec/rr-diagnostics-v3/src/inventory.sh
+	$(INSTALL_DATA) ./lab/services/collect.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/services/collect.sh
+	$(INSTALL_DATA) ./lab/services/status.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/services/status.uc
+	$(INSTALL_DATA) ./lab/snapshot/collect.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot/collect.sh
+	$(INSTALL_DATA) ./lab/snapshot/encode.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot/encode.uc
+	$(INSTALL_DATA) ./lab/network/collect.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/network/collect.sh
+	$(INSTALL_DATA) ./lab/network/status.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/network/status.uc
+	$(INSTALL_DATA) ./lab/network/listeners.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/network/listeners.sh
+	$(INSTALL_DATA) ./lab/snapshot-v3/collect.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3/collect.sh
+	$(INSTALL_DATA) ./lab/snapshot-v3/encode.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3/encode.uc
+	$(INSTALL_DATA) ./lab/snapshot-v3/send-snapshot.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3/send-snapshot.sh
+	$(INSTALL_DATA) ./lab/luci/cache-policy.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/cache-policy.sh
+	$(INSTALL_DATA) ./lab/luci/collect-unprivileged.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/collect-unprivileged.sh
+	$(INSTALL_DATA) ./lab/luci/publish.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/publish.sh
+	$(INSTALL_DATA) ./lab/luci/publish.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/publish.uc
+	$(INSTALL_DATA) ./lab/luci/unified-tick.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/unified-tick.sh
+	$(INSTALL_DATA) ./lab/luci/unified-loop.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/unified-loop.sh
+	$(INSTALL_DATA) ./lab/luci/rr-diagnostics-v3.init $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/rr-diagnostics-v3.init
+	$(INSTALL_DATA) ./lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics
+	$(INSTALL_DATA) ./lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.control $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.control
+	$(INSTALL_DATA) ./lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.cloud $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/ucode/rr.diagnostics.cloud
+	$(INSTALL_DATA) ./lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics.json $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics.json
+	$(INSTALL_DATA) ./lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics.json $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics.json
+	$(INSTALL_DATA) ./lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-control.json $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-control.json
+	$(INSTALL_DATA) ./lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-control.json $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-control.json
+	$(INSTALL_DATA) ./lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-cloud.json $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/rpcd/acl.d/luci-app-rr-diagnostics-cloud.json
+	$(INSTALL_DATA) ./lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-cloud.json $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/usr/share/luci/menu.d/luci-app-rr-diagnostics-cloud.json
+	$(INSTALL_DATA) ./lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics.js $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics.js
+	$(INSTALL_DATA) ./lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-control.js $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-control.js
+	$(INSTALL_DATA) ./lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-cloud.js $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/root/www/luci-static/resources/view/status/rr-diagnostics-cloud.js
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/drop-privileges $(1)/usr/libexec/rr-diagnostics-v3/lab/luci/drop-privileges
+endef
+
+$(eval $(call BuildPackage,rr-diagnostics-v3))
