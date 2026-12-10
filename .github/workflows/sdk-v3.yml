@@ -5,6 +5,7 @@ on:
       - '.github/workflows/sdk-v3.yml'
       - 'lab/luci/package/Makefile'
       - 'lab/update/**'
+      - 'lab/install-review/make-rollback-ipk.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -214,6 +215,41 @@ jobs:
           printf '%s\n' synthetic > "$root/etc/rr-update/owner-fixture"
           mkdir "$root/etc/rr-diagnostics"
           printf '%s\n' synthetic > "$root/etc/rr-diagnostics/owner-fixture"
+          # Native upgrade/downgrade exercise confined to this disposable root.
+          # r4 is a synthetic successor; r3 is the real SDK rollback target.
+          (cd "$base" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$lab/r3-files.sha256"
+          if [ "$EXTENSION" = ipk ]; then
+            "${manager[@]}" list-installed | sort > "$lab/before.list"
+          else
+            "${manager[@]}" list -I | sort > "$lab/before.list"
+          fi
+          mkdir -p "$lab/successor/usr/libexec/rr-diagnostics-v3"
+          printf '%s\n' synthetic-successor > "$lab/successor/usr/libexec/rr-diagnostics-v3/fixture-r4"
+          if [ "$EXTENSION" = ipk ]; then
+            python3 "$GITHUB_WORKSPACE/lab/install-review/make-rollback-ipk.py" "$lab/successor" "$lab/rr-diagnostics-v3_0.1.0-r4_aarch64_cortex-a53.ipk"
+            "${manager[@]}" install "$lab/rr-diagnostics-v3_0.1.0-r4_aarch64_cortex-a53.ipk"
+            "${manager[@]}" list-installed rr-diagnostics-v3 | grep -Fx 'rr-diagnostics-v3 - 0.1.0-r4'
+          else
+            "$host/apk" mkpkg --info 'name:rr-diagnostics-v3' --info 'version:0.1.0-r4' --info 'arch:aarch64_cortex-a53' --files "$lab/successor" --output "$lab/rr-diagnostics-v3-r4.apk"
+            "${manager[@]}" add "$lab/rr-diagnostics-v3-r4.apk"
+            "${manager[@]}" list -I rr-diagnostics-v3 | grep -E '^rr-diagnostics-v3-0\.1\.0-r4 aarch64_cortex-a53( |$)'
+          fi
+          test "$(cat "$base/fixture-r4")" = synthetic-successor
+          if [ "$EXTENSION" = ipk ]; then
+            "${manager[@]}" --force-downgrade install "$package"
+            "${manager[@]}" list-installed | sort > "$lab/after.list"
+          else
+            "${manager[@]}" add "$package"
+            "${manager[@]}" list -I | sort > "$lab/after.list"
+          fi
+          cmp "$lab/before.list" "$lab/after.list"
+          test ! -e "$base/fixture-r4"
+          (cd "$base" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$lab/restored-files.sha256"
+          cmp "$lab/r3-files.sha256" "$lab/restored-files.sha256"
+          test "$(find "$base" -type f | wc -l)" -eq 58
+          test "$(cat "$root/etc/rr-diagnostics/owner-fixture")" = synthetic
+          test "$(cat "$root/etc/rr-update/owner-fixture")" = synthetic
+          printf 'Native upgrade/rollback fixture restored exact r3 bytes and installed package list\n'
           if [ "$EXTENSION" = ipk ]; then
             "${manager[@]}" remove rr-diagnostics-v3
           else
@@ -245,7 +281,8 @@ jobs:
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$lab/wrong.pem"
           openssl pkey -in "$lab/wrong.pem" -pubout -out "$lab/wrong/other.pem"
           cp "$package" "$lab/signed.apk"
-          "$apk" --keys-dir "$lab/keys" adbsign --reset-signatures --sign-key "$lab/key.pem" "$lab/signed.apk"
+          # Only resigning the disposable, previously untrusted input is allowed.
+          "$apk" --allow-untrusted --keys-dir "$lab/keys" adbsign --reset-signatures --sign-key "$lab/key.pem" "$lab/signed.apk"
           "$apk" --keys-dir "$lab/keys" verify "$lab/signed.apk"
           if "$apk" --keys-dir "$lab/wrong" verify "$lab/signed.apk"; then exit 1; fi
           cp "$lab/signed.apk" "$lab/truncated.apk"
