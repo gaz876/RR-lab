@@ -16,10 +16,19 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: openwrt/usign
+          ref: f1f65026a94137c91b5466b149ef3ea3f20091e9
+          path: upstream-usign
+          persist-credentials: false
       - run: |
+          cmake -S upstream-usign -B "$RUNNER_TEMP/rr-usign" -DUSE_LIBUBOX=OFF
+          cmake --build "$RUNNER_TEMP/rr-usign" -j2
           python3 lab/install-review/install-review.test.py
           python3 lab/install-review/ipk-inspect.test.py
           python3 lab/install-review/install-journal.test.py
           python3 lab/install-review/service-review.test.py
           sudo python3 lab/install-review/install-gate.test.py
           python3 lab/install-review/recovery-review.test.py
+          RR_USIGN="$RUNNER_TEMP/rr-usign/usign" python3 lab/install-review/supervisor-fixture.test.py
