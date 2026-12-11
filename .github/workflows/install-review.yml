@@ -4,6 +4,7 @@ on:
     paths:
       - 'lab/install-review/**'
       - 'lab/pilot/**'
+      - 'lab/cloud/**'
       - 'lab/update/contract.py'
       - '.github/workflows/install-review.yml'
   workflow_dispatch:
@@ -46,5 +47,7 @@ jobs:
           sh -n lab/pilot/local-loop.sh
           sh -n lab/pilot/rr-diagnostics-v3.local.init
           sudo python3 lab/install-review/local-loop.test.py
+          node lab/cloud/receiver.test.mjs
+          python3 lab/cloud/schema.test.py
           python3 lab/install-review/recovery-review.test.py
           RR_USIGN="$RUNNER_TEMP/rr-usign/usign" python3 lab/install-review/supervisor-fixture.test.py
