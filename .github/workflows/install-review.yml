@@ -49,5 +49,7 @@ jobs:
           sudo python3 lab/install-review/local-loop.test.py
           node lab/cloud/receiver.test.mjs
           python3 lab/cloud/schema.test.py
+          node lab/cloud/report.test.mjs
+          python3 lab/cloud/report-sql.test.py
           python3 lab/install-review/recovery-review.test.py
           RR_USIGN="$RUNNER_TEMP/rr-usign/usign" python3 lab/install-review/supervisor-fixture.test.py
