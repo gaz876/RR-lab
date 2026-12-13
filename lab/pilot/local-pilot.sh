@@ -1,5 +1,5 @@
 #!/bin/sh
-# Owner-run, local-only pilot for the existing inert r4 package.
+# Owner-run, local-only pilot for the verified inert r5 package.
 # Not an installer. No service activation, cloud requests or network changes.
 set -efu
 [ "$#" -eq 1 ] && [ "$(id -u)" = 0 ] || exit 2
@@ -19,11 +19,11 @@ file(){ [ ! -L "$1" ] && [ -f "$1" ] && [ "$(stat -c '%u:%g:%a:%h' "$1")" = "$2:
 for cmd in stat timeout ucode ubus sha256sum mkdir chgrp chmod od tr wc; do command -v "$cmd" >/dev/null || fail "missing_$cmd"; done
 if command -v opkg >/dev/null && ! command -v apk >/dev/null; then
     v="$(timeout -s KILL 3 opkg list-installed rr-diagnostics-v3)" || fail package_query_failed
-    [ "$v" = 'rr-diagnostics-v3 - 0.1.0-r4' ] || fail wrong_package_version
+    [ "$v" = 'rr-diagnostics-v3 - 0.1.0-r5' ] || fail wrong_package_version
     manager=opkg
 elif command -v apk >/dev/null && ! command -v opkg >/dev/null; then
     v="$(timeout -s KILL 3 apk list -I rr-diagnostics-v3)" || fail package_query_failed
-    printf '%s\n' "$v" | grep -Eq '^rr-diagnostics-v3-0\.1\.0-r4 aarch64_cortex-a53( [ -~]*)?$' || fail wrong_package_version
+    printf '%s\n' "$v" | grep -Eq '^rr-diagnostics-v3-0\.1\.0-r5 aarch64_cortex-a53( [ -~]*)?$' || fail wrong_package_version
     manager=apk
 else fail package_manager_unknown; fi
 for p in /etc /usr /usr/libexec "$base" "$base/lab" "$here"; do dir "$p" 0:0:755 || fail unsafe_package_path; done
@@ -36,6 +36,7 @@ gid="$(id -g rrdiag)" || fail rrdiag_group_required
 [ "$uid" -gt 0 ] && [ "$gid" -gt 0 ] || fail unsafe_rrdiag_identity
 # Existing accounts must be independently reviewed by owner before preparation.
 for p in enabled v2-enabled .v3-policy-next .v3-cloud-next; do ! exists "$conf/$p" || fail existing_policy_conflict; done
+for p in v3-active-probe-enabled .v3-active-probe-next; do ! exists "$conf/$p" || fail active_probe_requires_separate_review; done
 local_policy(){
     dir "$conf" "0:$gid:750" &&
     file "$conf/v3-enabled" "0:$gid:640" &&
@@ -55,7 +56,7 @@ for name in rr-update rr-diagnostics-v3 rr-diagnostics rr-diagnostics-v2; do
     [ "$(printf '%s' "$result" | tr -d ' \t\r\n')" = '{}' ] || fail existing_rr_service
 done
 if [ "$action" = --check ]; then
-    printf 'manager=%s package=r4 configuration=%s cache=%s\n' "$manager" "$conf_state" "$cache_state"
+    printf 'manager=%s package=r5 configuration=%s cache=%s\n' "$manager" "$conf_state" "$cache_state"
     exit 0
 fi
 if [ "$action" = --prepare-local ]; then

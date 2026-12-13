@@ -91,6 +91,28 @@ test('CLI changes no existing files and exports only strict data into a private 
   const bytes=readFileSync(target),digest=createHash('sha256').update(bytes).digest('hex');
   assert.equal(r.stdout,digest+'  '+name+'\n');
   assert.equal(JSON.parse(bytes).reports.hour.states.https.http_ok,1);
+  // Rehearse a ZIP artifact restore without uploading any report to GitHub.
+  // Read only the one expected member; compare to the digest from the CLI.
+  const zip=join(tmp,'synthetic.zip');
+  const restore=()=>{
+   const p=spawnSync('python3',['-c',
+    'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.namelist()==[sys.argv[2]]; sys.stdout.buffer.write(z.read(sys.argv[2]))',
+    zip,name],{timeout:8000});
+   assert.equal(p.status,0,p.stderr?.toString());
+   return p.stdout;
+  };
+  const archive=(payload)=> {
+   const p=spawnSync('python3',['-c',
+    'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED); z.writestr(sys.argv[2],sys.stdin.buffer.read()); z.close()',
+    zip,name],{input:payload,timeout:8000});
+   assert.equal(p.status,0,p.stderr?.toString());
+  };
+  archive(bytes);
+  assert.deepEqual(restore(),bytes);
+  assert.equal(createHash('sha256').update(restore()).digest('hex'),r.stdout.split('  ')[0]);
+  archive(Buffer.concat([bytes,Buffer.from(' ')]));
+  assert.notEqual(createHash('sha256').update(restore()).digest('hex'),r.stdout.split('  ')[0]);
+
   assert.equal(prep().status,1);assert.deepEqual(readFileSync(target),bytes);
   unlinkSync(target);writeFileSync(outside,'UNCHANGED');symlinkSync(outside,target);
   assert.equal(prep().status,1);assert.equal(readFileSync(outside,'utf8'),'UNCHANGED');
