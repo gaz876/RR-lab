@@ -84,3 +84,5 @@ or production configuration.
    client query logs leave the device.
 
 Candidate decision, installation and live acceptance remain pending.
+
+Hosted [loopback dnsmasq CI](https://github.com/gaz876/RR-lab/actions/runs/49051222135) passed for the laboratory fixture. It does not select an ad-blocking backend or certify any live device topology.

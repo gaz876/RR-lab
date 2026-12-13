@@ -289,3 +289,11 @@ r5 branch CI [49048430216](https://github.com/gaz876/RR-lab/actions/runs/4904843
 - **G08:** Added a loopback-only dnsmasq conformance fixture for two separate synthetic upstreams, split DNS, rule scope, allowlist, local names and rollback. Staged an independent target-side acceptance checklist, without selecting or enabling a service. Upstream dnsmasq 2.91 configuration syntax accepted locally, but this executor refuses DNS daemon startup at its netlink socket; use the ordinary hosted CI runner for the real end-to-end DNS test. No production DNS changes or packet tests on Routerich.
 
 GitHub Actions follow-up pending for this change set. Physical checks and live infrastructure acceptance remain separate.
+
+### Hosted CI checkpoint
+
+The exact laboratory source `d6ae95f8883a0efcb366e360c1e2ef83f6a937e6` passed [both OpenWrt SDK package runs](https://github.com/gaz876/RR-lab/actions/runs/49051222090) (APK and IPK), [offline install/report acceptance](https://github.com/gaz876/RR-lab/actions/runs/49051222179), [offline signed update contract](https://github.com/gaz876/RR-lab/actions/runs/49051222092), and [the actual loopback dnsmasq test](https://github.com/gaz876/RR-lab/actions/runs/49051222135). The hosted DNS test passed on its normal runner; the local executor's netlink limitation remains an environment limitation, not evidence of a Routerich failure.
+
+The test confirms that a more-specific adblock-fast-style allow entry can bypass a managed split-zone upstream in the fixture; it is not neutral to routing. The fixture verifies scope, LAN names, synthetic upstream loss and reversal, not actual Podkop, client VPN, resource use or vendor behavior.
+
+These commits use no private repository, secret, personal data or real device configuration. No infrastructure was contacted for acceptance, and no package/release/settings were deployed. Public lab next: validate archive restore and/or DNS overlap rejection with synthetic inputs before any separate owner-approved handover.
