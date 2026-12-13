@@ -22,6 +22,10 @@ Deliver an independent, low-overhead OpenWrt add-on that observes router health,
 
 G01-G09 are scope identifiers, not replacements for historical RR task numbers. Completion means accepted deliverables on the intended device, not number of commits, test count or percentage estimate.
 
+## Handover checkpoint: 2026-12-13
+
+See the [final laboratory matrix and installation kit guide](lab-handover.md) and [development log](development-log.md). The r5 kit is ready for a **conditional, supervised, local-only pilot**. Laboratory acceptance is sufficient for that handover, not for production. The network, private report archive, production update/rollback path and full end-to-end acceptance remain open. No install or configuration changes without the matching owner authorization. Development is paused at this checkpoint.
+
 ## Architecture and decisions
 
 - One RR add-on package with independent diagnostic and update modules/services. Use standard OpenWrt procd and LuCI. A local-only pilot can be installed and tested before cloud delivery or updates are enabled.

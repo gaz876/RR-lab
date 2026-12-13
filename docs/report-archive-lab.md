@@ -81,5 +81,7 @@ node --test lab/cloud/report-export.test.mjs
 
 Tests execute the exact SQL against in-memory SQLite (including a full ring),
 feed authenticated-response-shaped synthetic fixtures to the parser, and run
-the host CLI on temporary files. This is not a live D1, GitHub archive or
+the host CLI on temporary files. A local synthetic ZIP containing only the
+aggregate is restored and checked against the CLI digest; repacking altered
+bytes fails the digest comparison. [CI evidence](https://github.com/gaz876/RR-lab/actions/runs/49054792636). This is not a live D1, GitHub archive or
 router acceptance test.

@@ -310,3 +310,10 @@ the real loopback resolver. No live data, device, router settings or backend
 selection.
 
 Hosted [G08 CI](https://github.com/gaz876/RR-lab/actions/runs/49052019908) passed for `5a040c03e049a202628d6cf5f86c7e97bc1586f1`: DNS overlap guard and real loopback filtering/rollback. This closes the synthetic overlap check only. Backend selection, real client paths and operation on Routerich are still unverified.
+
+## G01–G09 laboratory freeze and pilot handover — 2026-12-13
+
+- Audited the canonical criteria at baseline `c7c64d416f3c2db0a335d82f98dfc24115b059eb`. The first-sample wrapper was hard-pinned to r4; updated only the separate pilot helper to accept exact r5 on both manager profiles and refuse existing active/staged probe markers. Hardened no package runtime and added no product features. The G05 follow-up restores a synthetic ZIP and checks byte identity plus rejection of changed bytes against the original digest; no report is uploaded.
+- [Final pilot and archive-restore CI](https://github.com/gaz876/RR-lab/actions/runs/49054792636) PASS for `4c884a7495a1c0efba6ecec56eba66b1c763b447`. Reused both r5 outputs from [SDK run 49051222090](https://github.com/gaz876/RR-lab/actions/runs/49051222090); verified original ZIPs, source markers and exact package SHA-256. No rebuild or production signing.
+- Prepared an inert APK/IPK handover kit with both original Actions archives, exact hashes, owner-run helper scripts and the [pilot/rollback and G01–G09 verdict](lab-handover.md). This is sufficient for a supervised local pilot **after** matching device profile, supported trust and explicit consent; it is not clearance to install or a production release.
+- Local pilot has no remaining independent offline gate. Physical lifecycle, LuCI/browser, real paths, ad filtering and update supervision still need authorized device evidence. Authorized Worker/D1 delivery, private archive policy and access, production signing/release, and end-to-end demonstration remain separate. No private resources, credentials or live settings accessed or changed for this checkpoint. Stop development and CI monitoring here until the owner authorizes the next gate.
