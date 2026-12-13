@@ -92,9 +92,9 @@ def main():
         package=[x for x in rows if x.startswith(PACKAGE+(" - " if ext=="ipk" else "-"))]
         require(len(package)==1)
         if ext=="ipk":
-            match=re.fullmatch(PACKAGE+r" - (0\.1\.0-r[45])",package[0])
+            match=re.fullmatch(PACKAGE+r" - (0\.1\.0-r[56])",package[0])
         else:
-            match=re.fullmatch(PACKAGE+r"-(0\.1\.0-r[45]) "+ARCH+r"(?: .*)?",package[0])
+            match=re.fullmatch(PACKAGE+r"-(0\.1\.0-r[56]) "+ARCH+r"(?: .*)?",package[0])
         require(match is not None)
         return match[1],sorted(x for x in rows if x!=package[0])
     before,others=listing();require(before=="0.1.0-r5")
