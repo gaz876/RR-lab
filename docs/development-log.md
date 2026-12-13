@@ -308,3 +308,5 @@ cases (including 20,000 rules) and the existing synthetic DNS transport
 case pass. The hosted G08 workflow now exercises the new guard alongside
 the real loopback resolver. No live data, device, router settings or backend
 selection.
+
+Hosted [G08 CI](https://github.com/gaz876/RR-lab/actions/runs/49052019908) passed for `5a040c03e049a202628d6cf5f86c7e97bc1586f1`: DNS overlap guard and real loopback filtering/rollback. This closes the synthetic overlap check only. Backend selection, real client paths and operation on Routerich are still unverified.
