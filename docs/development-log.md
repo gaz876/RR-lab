@@ -297,3 +297,14 @@ The exact laboratory source `d6ae95f8883a0efcb366e360c1e2ef83f6a937e6` passed [b
 The test confirms that a more-specific adblock-fast-style allow entry can bypass a managed split-zone upstream in the fixture; it is not neutral to routing. The fixture verifies scope, LAN names, synthetic upstream loss and reversal, not actual Podkop, client VPN, resource use or vendor behavior.
 
 These commits use no private repository, secret, personal data or real device configuration. No infrastructure was contacted for acceptance, and no package/release/settings were deployed. Public lab next: validate archive restore and/or DNS overlap rejection with synthetic inputs before any separate owner-approved handover.
+
+### G08 follow-up: DNS overlap check before any filter trial
+
+Added a host-only label-boundary guard that catches a normalized allow/block
+rule above, equal to or below an explicitly protected synthetic split, LAN
+or reverse DNS zone. Contradictory entries, invalid inputs and unsafe rule
+shapes fail closed; the result exposes counts, not names. Four local Node
+cases (including 20,000 rules) and the existing synthetic DNS transport
+case pass. The hosted G08 workflow now exercises the new guard alongside
+the real loopback resolver. No live data, device, router settings or backend
+selection.

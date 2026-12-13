@@ -86,3 +86,19 @@ or production configuration.
 Candidate decision, installation and live acceptance remain pending.
 
 Hosted [loopback dnsmasq CI](https://github.com/gaz876/RR-lab/actions/runs/49051222135) passed for the laboratory fixture. It does not select an ad-blocking backend or certify any live device topology.
+
+### Static overlap screen (laboratory inputs only)
+
+`node --test lab/adblock/dns-overlap.test.mjs` exercises a pure host-side
+review function on synthetic normalized domain lists. It rejects a rule at,
+inside, or covering any protected suffix for both block and allow rules.
+DNS label boundaries prevent false matches such as `notsplit.test` for
+`split.test`. Exact contradictory allow/block entries also refuse. The
+result contains counts only. Invalid domains, unsupported rule syntax,
+empty protected inventory and oversized inputs refuse rather than pass.
+
+This is not a DNS configuration parser, an installer, or a substitute for
+checking real resolver topology. Protected zones are supplied explicitly to
+the fixture; the function has no defaults that claim to cover a router.
+It does not read router files, handle lists from a live device, modify DNS,
+choose a backend, or run network traffic.
