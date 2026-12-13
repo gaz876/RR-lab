@@ -1,6 +1,6 @@
-# Network-wide ad blocking requirement — planned, not activated
+# Network-wide ad blocking — optional, not activated
 
-Owner requested network-wide advertising blocking on 2026-12-10. Keep it a separate optional service, not a dependency of the RR diagnostics/updater. Do not interrupt current updater development.
+Owner requested network-wide advertising blocking on 2026-12-10. Keep it a separate optional service, not a dependency of the RR diagnostics/updater. There is no ad filter in the RR package and no automatic provisioning.
 
 ## Candidate
 
@@ -8,7 +8,7 @@ AdGuard Home, with DNS-only filtering, local web administration, block/allow lis
 
 ## Compatibility
 
-Preserve existing Podkop routing, FakeIP, DHCP, IPv4/IPv6 and VPN/direct policy for both requested Wi-Fi segments. Official Podkop guidance documents AGH as an upstream (separate loopback, e.g. 127.0.0.10:53) or as client DNS forwarding to Podkop. Do not use 127.0.0.42/53 for AGH. Choose topology after checking actual listener addresses, Podkop version and service configuration; never form a DNS forwarding loop. Per-client statistics are desirable, not a reason to break existing routing.
+Preserve existing Podkop routing, FakeIP, DHCP, IPv4/IPv6 and VPN/direct policy for both requested Wi-Fi segments. Official Podkop guidance documents AGH as an upstream (separate loopback, e.g. 127.0.0.10:53) or as client DNS forwarding to Podkop. Podkop documents `127.0.0.10:53` as an example, not a selected port, and warns against using the reserved addresses `127.0.0.42` and `127.0.0.53`. Choose topology after checking actual listener addresses, Podkop version and service configuration; never form a DNS forwarding loop. Per-client statistics are desirable, not a reason to break existing routing.
 
 ## Acceptance
 
@@ -22,4 +22,65 @@ Preserve existing Podkop routing, FakeIP, DHCP, IPv4/IPv6 and VPN/direct policy 
 
 References: https://podkop.net/docs/adguard/ ; https://podkop.net/docs/client-dns/ ; https://openwrt.org/docs/guide-user/services/dns/adguard-home ; https://github.com/AdguardTeam/AdGuardHome ; https://git.openwrt.org/feed/packages/tree/net/adblock-fast/README.md
 
-Status: requirement only; no implementation, deployment, selected ports or production configuration.
+## Laboratory conformance
+
+Run `python3 lab/adblock/dnsmasq.test.py` with a host `dnsmasq` binary
+(e.g. Ubuntu's binary-only `dnsmasq-base` package; `RR_DNSMASQ` can point at
+a locally built binary). It starts disposable loopback DNS processes, uses
+synthetic names and upstream replies, and does not read or write device DNS
+configuration. It exercises the real dnsmasq backend with the
+[adblock-fast servers-file rule format](https://github.com/openwrt/packages/blob/master/net/adblock-fast/files/lib/adblock-fast/adblock-fast.uc).
+It does not run the adblock-fast service or AdGuard Home.
+
+- A scoped list suppresses an ad domain and its subdomain for A/AAAA over
+  UDP and TCP without forwarding them; a more-specific ordinary exception
+  resolves. Ordinary, local LAN and synthetic split DNS remain reachable. A
+  second modelled segment retains its independent upstream behavior.
+- When one synthetic default upstream stops answering, the other segment,
+  explicit split route and locally served LAN record remain independent.
+- Rollback replaces only the fixture list and signals only the child
+  resolver; the pre-filter resolver behavior is restored.
+- An allow entry `server=/name/#` selects the normal upstream. In the
+  fixture, a more-specific allow entry inside a managed split zone
+  overrides that zone's server. Do not treat an allow entry as intrinsically
+  routing-neutral. Block and allow lists must both be checked for overlap
+  with real split DNS, FakeIP, LAN and reverse zones before trying this backend.
+
+DNS response families are exercised across the same loopback transport; the
+suite does **not** prove Routerich IPv6 listener reachability, actual VPN
+egress or Podkop compatibility. No package installation, selected candidate
+or production configuration.
+
+## Owner-approved pilot, after read-only inventory
+
+1. **Map actual DNS paths.** Record listener address/port/transport, per-segment
+   DHCP and IPv6 DNS advertisement, split/FakeIP zones and their resolver,
+   normal/bootstrap/fallback paths, and vendor services. Draw both client-to-
+   upstream paths; stop on a cycle, unknown redirect, port collision, or
+   undocumented public/plain fallback across the VPN/direct boundary. Identify
+   the actual dnsmasq instances; two radios need not imply two DNS daemons.
+2. **Choose conditionally.** The adblock-fast DNS-only backend is a candidate
+   only if it can target the correct dnsmasq instance or instances without
+   changing routing. Its documented `force_dns` default is on and can add
+   firewall interception; a reviewed pilot must not use that mode. AdGuard
+   Home is an alternative if the observed topology safely fits one of
+   Podkop's documented chains; use separate DNS sockets, preserve router
+   DHCP/RA, and do not install both directions at once. Check any AGH
+   bootstrap/fallback independently. Do not use client-level statistics as
+   justification to change DHCP, listener bindings or VPN policy.
+3. **Prove rollback first.** Archive the existing config locally and record
+   the exact revert procedure for the selected service, resolver config and
+   any staged differences. Have a wired local management path not reliant on
+   the filter. Review the enable/disable plan with the owner before changing
+   anything. Avoid installer defaults that perform automatic changes.
+4. **Run a short supervised comparison.** On each configured segment, compare
+   ordinary and blocked A/AAAA responses over UDP/TCP, LAN resolution and the
+   actual direct/tunneled paths before, during and after the pilot. Verify
+   IPv6 DNS/RA separately. Run resolver restart, unavailable upstream, failed
+   list update, missing SSD and bypass/rollback cases on an isolated bench or
+   in an owner-approved window. Record peak and steady RAM, CPU and flash
+   writes and bound list/cache/log sizes before leaving it enabled. Stop on
+   DNS loss, split path changes, config drift or memory pressure. No raw
+   client query logs leave the device.
+
+Candidate decision, installation and live acceptance remain pending.

@@ -164,3 +164,30 @@ SDK 48586436170 both APK/IPK PASS; actual logs confirm all post-install booleans
 ## Exact upstream procd release capability review
 
 Target observer 48588517780 PASS both pinned interpreters; host cgroup parser 48588518011 PASS; contract 48588517641 PASS. Inspected release-specific upstream procd source for v24.10.8/v25.12.6 via exact Makefile pins. Both attempt service instance cgroup enrollment but proceed despite failure; stop targets main PID. Documented exact sources and limitations in docs/install-process-lifetime.md. Added native read-only capability probe (not installed), checking actual cgroup2 filesystem type, trusted paths and bounded kernel-file reads; reports observed fixed RR instance paths, never asserts containment. Host fixtures test actual host and fake filesystem, nonroot refusal. No mount, process signal, config write, or package change. CI pending. Actual Routerich runtime support unknown until inventory on device; next verified enrollment and independent stop mechanism. No router/cloud changes.
+
+## Offline six-asset release rehearsal
+
+`release_bundle.py` bridges reviewed SDK output evidence and the existing signed
+release protocol without new credentials or infrastructure. The library takes
+exact `SOURCE_COMMIT`, single-package `SHA256SUMS`, package bytes, and package
+SHA-256 digests obtained independently by a reviewer. It matches the target SDK
+names for both profiles and emits their canonical manifest/package pairs for
+offline review. A separate verifier checks both detached signatures against an
+independently trusted usign public key and rechecks the payloads and shared release
+identity before returning the immutable-channel tag and exactly six named assets.
+The existing updater's discovery and acquisition code consumes that generated
+format in the offline test. The test signs only synthetic inputs with a disposable
+key, checks both profiles, and refuses swapped builds, altered bytes or checksums,
+wrong keys, mixed sequence and replay. No CLI, publication or production signing.
+
+Run `RR_USIGN=/path/to/pinned/build/usign python3 lab/update/release-bundle.test.py`.
+This does not authenticate CI records, verify native package identity/signatures,
+establish vendor-device compatibility, or authorize installation. The observed CI
+payloads are not release assets. Before any real release, review the native trust
+chain and pin the **final** package bytes after native signing; do not reuse an
+unsigned CI artifact's digest. Custody of the release key, publication approval,
+provisioned independent keys, rollback and real device acceptance remain separate.
+
+References: [OpenWrt usign/key generation](https://openwrt.org/docs/guide-user/security/keygen),
+[GitHub releases](https://docs.github.com/en/rest/releases/releases),
+[GitHub release assets](https://docs.github.com/en/rest/releases/assets).
