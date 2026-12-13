@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CI-only native manager adapter. Synthetic r5, real SDK r4 rollback target.
+"""CI-only native manager adapter. Synthetic r6, real SDK r5 rollback target.
 
 Runs exclusively in a disposable SDK root. Service states, owner approval and
 native acceptance evidence are fixtures, not production trust. Never deployed.
@@ -38,7 +38,7 @@ def main():
     old=previous[0];require(old.is_file() and not old.is_symlink())
     if ext=="ipk":
         fw,ow,manager="3.12.4","24.10.8","opkg"
-        candidate=lab/"rr-diagnostics-v3_0.1.0-r5_aarch64_cortex-a53.ipk"
+        candidate=lab/"rr-diagnostics-v3_0.1.0-r6_aarch64_cortex-a53.ipk"
         require((lab/"opkg.conf").read_bytes()==b"")
         native=["/usr/bin/fakeroot",str(host/"opkg"),"-f",str(lab/"opkg.conf"),"--offline-root",str(root),"--force-postinstall","--add-dest","root:/","--add-arch","all:100","--add-arch",ARCH+":200"]
         query=native+["list-installed"]
@@ -47,7 +47,7 @@ def main():
         env=dict(os.environ,IPKG_NO_SCRIPT="1",IPKG_INSTROOT=str(root),TMPDIR=str(root/"tmp"))
     else:
         fw,ow,manager="4.6.4","25.12.6","apk"
-        candidate=lab/"rr-diagnostics-v3-r5.apk"
+        candidate=lab/"rr-diagnostics-v3-r6.apk"
         require((root/"etc/apk/repositories").read_bytes()==b"")
         native=[str(host/"apk"),"--root",str(root),"--no-network","--arch",ARCH]
         query=native+["list","-I"]
@@ -97,7 +97,7 @@ def main():
             match=re.fullmatch(PACKAGE+r"-(0\.1\.0-r[45]) "+ARCH+r"(?: .*)?",package[0])
         require(match is not None)
         return match[1],sorted(x for x in rows if x!=package[0])
-    before,others=listing();require(before=="0.1.0-r4")
+    before,others=listing();require(before=="0.1.0-r5")
     prior_dirs={p.relative_to(base).as_posix() for p in base.rglob('*') if p.is_dir() and not p.is_symlink()}
     payload=candidate.read_bytes();require(0<len(payload)<=2*1024*1024)
     rollback=sha(old);digest=sha(candidate)
@@ -106,21 +106,21 @@ def main():
     keydir=lab/"supervisor-keys";keydir.mkdir(mode=0o700)
     pub=keydir/"public";sec=keydir/"secret"
     call([usign,"-G","-p",str(pub),"-s",str(sec)])
-    m=dict(schema="1",channel=CHANNEL,package=PACKAGE,version="0.1.0-5",sequence="5",
+    m=dict(schema="1",channel=CHANNEL,package=PACKAGE,version="0.1.0-6",sequence="6",
         issued="1800000000",expires="1800000300",firmware=fw,openwrt=ow,target=TARGET,
-        arch=ARCH,manager=manager,asset=f"{PACKAGE}-0.1.0-5-{fw}-{ARCH}.{ext}",
+        arch=ARCH,manager=manager,asset=f"{PACKAGE}-0.1.0-6-{fw}-{ARCH}.{ext}",
         size=str(len(payload)),sha256=digest,commit="a"*40)
     raw="".join(f"{key}={m[key]}\n" for key in FIELDS).encode()
     mf=keydir/"manifest";sf=keydir/"signature";write_new(mf,raw)
     call([usign,"-S","-s",str(sec),"-m",str(mf),"-x",str(sf)])
     local=dict(firmware=fw,openwrt=ow,target=TARGET,arch=ARCH,manager=manager,package=PACKAGE,
-               installed_version="0.1.0-4",clock_trusted=True)
-    evidence=dict(manager=manager,package=PACKAGE,version="0.1.0-r5",arch=ARCH,sha256=digest,
+               installed_version="0.1.0-5",clock_trusted=True)
+    evidence=dict(manager=manager,package=PACKAGE,version="0.1.0-r6",arch=ARCH,sha256=digest,
         signature_verified=True,layout_verified=True,dependencies_satisfied=True,other_changes=[],
-        rollback_sha256=rollback,rollback_version="0.1.0-r4") # SYNTHETIC acceptance only
+        rollback_sha256=rollback,rollback_version="0.1.0-r5") # SYNTHETIC acceptance only
     approval=dict(manifest_sha256=hashlib.sha256(raw).hexdigest(),payload_sha256=digest,
-                  rollback_sha256=rollback,firmware=fw,installed_version="0.1.0-4",sequence=5)
-    floor=dict(firmware=fw,sequence=5,version="0.1.0-5",manifest_sha256=approval["manifest_sha256"])
+                  rollback_sha256=rollback,firmware=fw,installed_version="0.1.0-5",sequence=6)
+    floor=dict(firmware=fw,sequence=6,version="0.1.0-6",manifest_sha256=approval["manifest_sha256"])
     gate=root/"etc/rr-install-in-progress"
     def owners_unchanged():
         return all((root/"etc"/name/"owner-fixture").read_bytes()==b"synthetic\n" for name in ("rr-update","rr-diagnostics"))
@@ -145,7 +145,7 @@ def main():
         def locks_clear(self):return True # no target processes in SDK root
         def independent(self):return True
         def revalidate(self,t,tx,f):
-            return self.gate(t) and t==binding(tx) and listing()==("0.1.0-r4",others) and sha(old)==rollback and sha(candidate)==digest and owners_unchanged() and f==floor
+            return self.gate(t) and t==binding(tx) and listing()==("0.1.0-r5",others) and sha(old)==rollback and sha(candidate)==digest and owners_unchanged() and f==floor
         def install(self,t,tx,blob):
             require(self.calls==0 and self.gate(t) and blob==candidate.read_bytes() and locked_session())
             require(native_meta("rr-install-journal","--status",t)=="manager_started 0 0")
@@ -163,9 +163,9 @@ def main():
                 elif p.is_dir():dirs.add(rel)
                 elif p.is_file():found.add(rel)
                 else:unsafe.append(rel)
-            marker=base/"fixture-r5"
-            checks=dict(gate=self.gate(t),binding=t==binding(tx),installed=listing()==("0.1.0-r5",others),
-                exact_files=found=={"fixture-r5"} and not unsafe,
+            marker=base/"fixture-r6"
+            checks=dict(gate=self.gate(t),binding=t==binding(tx),installed=listing()==("0.1.0-r6",others),
+                exact_files=found=={"fixture-r6"} and not unsafe,
                 known_dirs=dirs<=prior_dirs if ext=="ipk" else not dirs,
                 marker=marker.is_file() and not marker.is_symlink() and marker.read_bytes()==b"synthetic-successor\n",
                 owners=owners_unchanged(),rollback=sha(old)==rollback,floor=f==floor)
@@ -200,14 +200,14 @@ def main():
         # Production recovery requires independent owner review; no automatic
         # rollback policy or gate archive is implied by this fixture.
         call(rollback_cmd)
-        require(listing()==("0.1.0-r4",others) and owners_unchanged() and adapter.gate(token))
+        require(listing()==("0.1.0-r5",others) and owners_unchanged() and adapter.gate(token))
         restored=set()
         for p in base.rglob("*"):
             require(not p.is_symlink() and (p.is_dir() or p.is_file()))
             if p.is_file():
                 restored.add((p.relative_to(base).as_posix(),sha(p)))
         original=set()
-        for line in (lab/"r4-files.sha256").read_text().splitlines():
+        for line in (lab/"r5-files.sha256").read_text().splitlines():
             digest,path=line.split("  ./",1);original.add((path,digest))
         require(restored==original and len(restored)==58 and locked_session())
         native_meta("rr-install-gate","--check",token)

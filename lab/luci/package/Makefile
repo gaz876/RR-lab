@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rr-diagnostics-v3
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=4
+PKG_RELEASE:=5
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
 include $(INCLUDE_DIR)/package.mk
@@ -11,7 +11,7 @@ define Package/rr-diagnostics-v3
   SECTION:=utils
   CATEGORY:=Utilities
   TITLE:=Inert local and cloud diagnostics v3 candidate
-  DEPENDS:=+libc +curl +libcurl +ca-bundle +ucode +ucode-mod-fs +ubus +usign
+  DEPENDS:=+libc +curl +libcurl +ca-bundle +ucode +ucode-mod-fs +ucode-mod-resolv +ubus +usign
 endef
 
 define Package/rr-diagnostics-v3/description
@@ -68,6 +68,8 @@ define Package/rr-diagnostics-v3/install
 	$(INSTALL_DATA) ./lab/network/collect.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/network/collect.sh
 	$(INSTALL_DATA) ./lab/network/status.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/network/status.uc
 	$(INSTALL_DATA) ./lab/network/listeners.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/network/listeners.sh
+	$(INSTALL_DATA) ./lab/network/probe.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/network/probe.sh
+	$(INSTALL_DATA) ./lab/network/dns.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/network/dns.uc
 	$(INSTALL_DATA) ./lab/snapshot-v3/collect.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3/collect.sh
 	$(INSTALL_DATA) ./lab/snapshot-v3/encode.uc $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3/encode.uc
 	$(INSTALL_DATA) ./lab/snapshot-v3/send-snapshot.sh $(1)/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3/send-snapshot.sh

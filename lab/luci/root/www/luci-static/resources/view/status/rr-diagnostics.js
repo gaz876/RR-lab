@@ -8,8 +8,14 @@ var labels={
  running:_('Running'),starting:_('Starting'),needs_login:_('Needs login'),needs_approval:_('Needs approval'),
  stopped:_('Stopped'),no_state:_('No state'),not_registered:_('Not registered'),no_instances:_('No instances'),
  partial:_('Partial'),not_observed:_('Not observed'),tcp_only:_('TCP only'),udp_only:_('UDP only'),
- tcp_udp:_('TCP and UDP'),not_tested:_('Not tested')
+ tcp_udp:_('TCP and UDP'),not_tested:_('Not tested'),
+ resolved:_('Resolved'),nxdomain:_('Name does not exist'),timeout:_('Timed out'),
+ server_failure:_('DNS server failure'),refused:_('DNS query refused'),no_address:_('No IPv4 answer'),
+ http_ok:_('HTTP success'),http_response:_('Other HTTP response'),dns_failure:_('DNS resolution failed'),
+ connect_failure:_('Could not connect'),tls_failure:_('TLS verification or negotiation failed')
 };
+var dns=['not_tested','unknown','resolved','nxdomain','timeout','server_failure','refused','no_address'];
+var https=['not_tested','unknown','http_ok','http_response','dns_failure','connect_failure','timeout','tls_failure'];
 function state(v,allowed){
  return typeof v==='string'&&allowed.indexOf(v)>=0&&Object.prototype.hasOwnProperty.call(labels,v)?labels[v]:labels.unknown;
 }
@@ -30,13 +36,13 @@ function historyView(h){
  var wan=['unknown','up','down','pending','unavailable'];
  var ts=['unknown','running','starting','needs_login','needs_approval','stopped','no_state'];
  var listen=['unknown','not_observed','tcp_only','udp_only','tcp_udp'];
- var rows=[[_('Router time (UTC)'),_('Uptime (s)'),_('Free memory (KiB)'),_('Load x1000'),'WAN','Podkop','sing-box','Tailscale',_('DNS listener'),_('Proxy listener')]];
+ var rows=[[_('Router time (UTC)'),_('Uptime (s)'),_('Free memory (KiB)'),_('Load x1000'),'WAN','Podkop','sing-box','Tailscale',_('DNS listener'),_('Proxy listener'),_('Router DNS A'),_('Router HTTPS')]];
  h.samples.forEach(function(r){
   r=r||{};
   var stamp=Number.isSafeInteger(r.observed_wall_s)&&r.observed_wall_s>=0&&r.observed_wall_s<=4102444800?
     new Date(r.observed_wall_s*1000).toISOString().replace('T',' ').slice(0,19):labels.unknown;
   rows.push([stamp,number(r.uptime_s,4294967295),number(r.mem_available_kib,16777216),number(r.load1_milli,1000000),
-   state(r.wan,wan),state(r.podkop,svc),state(r.sing_box,svc),state(r.tailscale,ts),state(r.dns_listener,listen),state(r.proxy_listener,listen)]);
+   state(r.wan,wan),state(r.podkop,svc),state(r.sing_box,svc),state(r.tailscale,ts),state(r.dns_listener,listen),state(r.proxy_listener,listen),state(r.dns,dns),state(r.internet,https)]);
  });
  out.push(E('div',{'style':'overflow-x:auto'},[E('table',{'class':'table'},rows.map(function(r,i){
   return E('tr',{'class':'tr'},r.map(function(x){return E(i===0?'th':'td',{'class':i===0?'th':'td'},[x]);}));
@@ -56,8 +62,8 @@ return view.extend({
   var wan=['unknown','up','down','pending','unavailable'],svc=['unknown','not_registered','no_instances','running','stopped','partial'];
   var ts=['unknown','running','starting','needs_login','needs_approval','stopped','no_state'],listen=['unknown','not_observed','tcp_only','udp_only','tcp_udp'];
   out.push(table([[_('Snapshot age (s)'),number(d.age_s,180)],[_('Uptime (s)'),number(t.uptime_s,4294967295)],[_('Memory total (KiB)'),number(t.mem_total_kib,16777216)],[_('Memory available (KiB)'),number(t.mem_available_kib,16777216)],[_('Load x1000'),number(t.load1_milli,1000000)]]));
-  out.push(table([['WAN',state(n.wan,wan)],['WAN6',state(n.wan6,wan)],['Tailscale backend',state(n.tailscale_backend,ts)],['Podkop',state(s.podkop,svc)],['sing-box',state(s['sing-box'],svc)],['dnsmasq',state(s.dnsmasq,svc)],[_('DNS listener'),state(n.dns_listener,listen)],[_('Proxy listener'),state(n.proxy_listener,listen)],[_('DNS resolution'),state(n.dns,['not_tested'])],[_('Internet reachability'),state(n.internet,['not_tested'])],[_('Tailnet peer'),state(n.tailnet_peer,['not_tested'])],[_('Client VPN routing'),state(n.client_vpn,['not_tested'])]]));
-  out.push(E('p',{},[_('Interface and listener states do not prove Internet access or client VPN routing.')]));
+  out.push(table([['WAN',state(n.wan,wan)],['WAN6',state(n.wan6,wan)],['Tailscale backend',state(n.tailscale_backend,ts)],['Podkop',state(s.podkop,svc)],['sing-box',state(s['sing-box'],svc)],['dnsmasq',state(s.dnsmasq,svc)],[_('DNS listener'),state(n.dns_listener,listen)],[_('Proxy listener'),state(n.proxy_listener,listen)],[_('Router DNS A'),state(n.dns,dns)],[_('Router HTTPS'),state(n.internet,https)],[_('Tailnet peer'),state(n.tailnet_peer,['not_tested'])],[_('Client VPN routing'),state(n.client_vpn,['not_tested'])]]));
+  out.push(E('p',{},[_('The DNS and HTTPS probes test one fixed destination from the router. They do not prove client VPN routing.')]));
   return E('div',{},out.concat(historyView(h)));
  },
  handleSave:null,handleSaveApply:null,handleReset:null

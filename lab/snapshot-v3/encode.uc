@@ -43,7 +43,7 @@ function load(path,check,limit) {
         return check(x)?x:null;
     } catch(e) {return null;}
 }
-// Separate v3 lab envelope. Active checks intentionally cannot be serialized.
+// Outer schema stays v3; only actual, validated active results use network v2.
 function base(x){
     return exact(x,['v','telemetry','inventory','services'])&&x.v===2&&metric(x.telemetry)&&
       (x.inventory===null||inventory(x.inventory))&&(x.services===null||service(x.services));
@@ -60,15 +60,21 @@ function listeners(x){
     return exact(x,['v','dns_listener','proxy_listener'])&&x.v===1&&
       index(states,x.dns_listener)>=0&&index(states,x.proxy_listener)>=0;
 }
-if(length(ARGV)!=3)exit(2);
+function active(x){
+    return exact(x,['v','dns_a','https'])&&x.v===1&&
+      index(['unknown','resolved','nxdomain','timeout','server_failure','refused','no_address'],x.dns_a)>=0&&
+      index(['unknown','http_ok','http_response','dns_failure','connect_failure','timeout','tls_failure'],x.https)>=0;
+}
+if(length(ARGV)!=3&&length(ARGV)!=4)exit(2);
 let b=load(ARGV[0],base,2048);
 if(b===null)exit(3);
 let p=load(ARGV[1],passive,512),l=load(ARGV[2],listeners,256);
-let n=p===null&&l===null?null:{
-    v:1,wan:p===null?'unknown':p.wan,wan6:p===null?'unknown':p.wan6,
+let a=length(ARGV)==4?load(ARGV[3],active,256):null;
+let n=p===null&&l===null&&a===null?null:{
+    v:a===null?1:2,wan:p===null?'unknown':p.wan,wan6:p===null?'unknown':p.wan6,
     tailscale_backend:p===null?'unknown':p.tailscale_backend,
     dns_listener:l===null?'unknown':l.dns_listener,proxy_listener:l===null?'unknown':l.proxy_listener,
-    dns:'not_tested',internet:'not_tested',tailnet_peer:'not_tested',client_vpn:'not_tested'
+    dns:a===null?'not_tested':a.dns_a,internet:a===null?'not_tested':a.https,tailnet_peer:'not_tested',client_vpn:'not_tested'
 };
 let result=sprintf('%J',{v:3,telemetry:b.telemetry,inventory:b.inventory,services:b.services,network:n});
 if(length(result)>2048)exit(3);

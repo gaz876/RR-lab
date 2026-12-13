@@ -38,12 +38,14 @@ function service(x) {
 
 function network(x){
     return exact(x,['v','wan','wan6','tailscale_backend','dns_listener','proxy_listener','dns','internet','tailnet_peer','client_vpn'])&&
-      x.v===1&&index(['unknown','up','down','pending','unavailable'],x.wan)>=0&&
+      index(['unknown','up','down','pending','unavailable'],x.wan)>=0&&
       index(['unknown','up','down','pending','unavailable'],x.wan6)>=0&&
       index(['unknown','running','starting','needs_login','needs_approval','stopped','no_state'],x.tailscale_backend)>=0&&
       index(['unknown','not_observed','tcp_only','udp_only','tcp_udp'],x.dns_listener)>=0&&
       index(['unknown','not_observed','tcp_only','udp_only','tcp_udp'],x.proxy_listener)>=0&&
-      x.dns==='not_tested'&&x.internet==='not_tested'&&x.tailnet_peer==='not_tested'&&x.client_vpn==='not_tested';
+      ((x.v===1&&x.dns==='not_tested'&&x.internet==='not_tested')||
+       (x.v===2&&index(['unknown','resolved','nxdomain','timeout','server_failure','refused','no_address'],x.dns)>=0&&
+        index(['unknown','http_ok','http_response','dns_failure','connect_failure','timeout','tls_failure'],x.internet)>=0))&&x.tailnet_peer==='not_tested'&&x.client_vpn==='not_tested';
 }
 function valid(x){
     return exact(x,['v','telemetry','inventory','services','network'])&&x.v===3&&

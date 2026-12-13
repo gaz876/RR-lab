@@ -20,9 +20,14 @@ with tempfile.TemporaryDirectory(prefix="rr-history-read-") as raw:
         dst.write_text(json.dumps({"v":1,"samples":samples}));dst.chmod(0o600)
     assert call()=={"state":"unavailable"}
     rows=[{"observed_wall_s":1700000000+i,"snapshot":snap} for i in range(60)]
+    rows[-1]["snapshot"]={**snap,"network":{"v":2,"wan":"up","wan6":"unknown","tailscale_backend":"unknown",
+        "dns_listener":"unknown","proxy_listener":"unknown","dns":"resolved","internet":"http_response",
+        "tailnet_peer":"not_tested","client_vpn":"not_tested"}}
     put(rows);result=call()
     assert result["state"]=="available" and result["clock"]=="unverified" and len(result["samples"])==60,result
     assert result["samples"][0]["uptime_s"]==123
+    assert result["samples"][0]["dns"]=="not_tested"
+    assert result["samples"][-1]["dns"]=="resolved" and result["samples"][-1]["internet"]=="http_response"
     assert all("snapshot" not in row and "inventory" not in row for row in result["samples"])
     assert len(json.dumps(result))<=32768
     marker.write_text("0\n");assert call()=={"state":"disabled"}

@@ -28,7 +28,7 @@ unified-tick.sh uses one privilege-dropped collection, validates and atomically 
 
 ## Inert procd lifecycle candidate
 
-rr-diagnostics-v3.init is not installed/activated. Refuses unsafe account, root-owned config/cache and package paths, legacy marker, policy staging or abandoned tick lock. Requires preprovisioned v3-enabled 0/1; zero may idle without collecting. No cloud credentials needed to register local-only supervisor; actual send checks them. Fixed root supervisor only, no respawn, nice 10, core=0, nofile=64, term_timeout 120s. Normal tick nominal budget 78s capture + 3s validation + 20s transport + overhead; this is not a hard end-to-end guarantee on vendor firmware. Upstream OpenWrt openwrt-24.10 and openwrt-25.12 procd.sh, rc.common and branch-selected service/instance.c (c59f2d801f6a1b3740a8f08b2fcfe3cfb274699a and 58eb263d5abe03f8c1280bdfa65a3b052614215d) confirm command/limits/nice/term_timeout and TERM to instance PID. Do not assume cgroup descendant termination in these versions. unified-loop waits/reaps current tick on TERM and cancels sleep; stop is a drain, not revocation: one already launched tick may complete collection/publication/upload after TERM. For no future upload, disable local/cloud policy first, then stop; an already-started HTTPS request can finish. No strict guarantee against launch-boundary race, forced SIGKILL, shutdown deadline, kernel/filesystem hang or orphaned child on vendor timeout. Do not restart after forced stop until review of descendants and lock. Real procd/rpcd/BusyBox hardware acceptance mandatory; host shell/mocked procd fixture only. No package install, no autostart, no real network. No production changes.
+rr-diagnostics-v3.init is not installed/activated. Refuses unsafe account, root-owned config/cache and package paths, legacy marker, policy staging or abandoned tick lock. Requires preprovisioned v3-enabled 0/1; zero may idle without collecting. No cloud credentials needed to register local-only supervisor; actual send checks them. Fixed root supervisor only, no respawn, nice 10, core=0, nofile=64, term_timeout 145s. Normal tick nominal budget 92s capture + 3s validation + 5s best-effort history + 20s transport + overhead; this is not a hard end-to-end guarantee on vendor firmware. Upstream OpenWrt openwrt-24.10 and openwrt-25.12 procd.sh, rc.common and branch-selected service/instance.c (c59f2d801f6a1b3740a8f08b2fcfe3cfb274699a and 58eb263d5abe03f8c1280bdfa65a3b052614215d) confirm command/limits/nice/term_timeout and TERM to instance PID. Do not assume cgroup descendant termination in these versions. unified-loop waits/reaps current tick on TERM and cancels sleep; stop is a drain, not revocation: one already launched tick may complete collection/publication/upload after TERM. For no future upload, disable local/cloud policy first, then stop; an already-started HTTPS request can finish. No strict guarantee against launch-boundary race, forced SIGKILL, shutdown deadline, kernel/filesystem hang or orphaned child on vendor timeout. Do not restart after forced stop until review of descendants and lock. Real procd/rpcd/BusyBox hardware acceptance mandatory; host shell/mocked procd fixture only. No package install, no autostart, no real network. No production changes.
 
 ## Bounded local outage history candidate
 
@@ -37,3 +37,20 @@ The unified tick optionally archives its existing validated snapshot after local
 ## Local history read candidate
 
 Existing read-only rr.diagnostics ACL adds only history method, no write or file/exec privileges; same page reads latest snapshot and bounded local history independently, no polling. History method revalidates root-owned fixed cache, each v3 row, local policy before/after, returns only time/uptime/memory/load and fixed service/network enums, max 60 rows/32768 JSON bytes, no raw snapshots, inventory or logs. Router wall clock explicitly unverified; order is capture order. Local policy off hides history (existing current snapshot status behavior unchanged). UI shows history even when latest snapshot stale; no active probes or network. Not packaged in 0.1.0-1. Actual rpcd message-size/ACL, browser and Routerich performance acceptance still pending. No real device changes.
+
+### r5 router-origin DNS and HTTPS
+Managed collection remains passive until the owner provisions
+`/etc/rr-diagnostics/v3-active-probe-enabled` atomically with exactly `1\n`,
+root owner, the existing diagnostics policy group, mode 0640 and one link.
+Removal, an invalid marker, or the `.v3-active-probe-next` staging entry disables
+future probes. Provision it only for an authorized local pilot; the package never
+creates it. Disabling while a request is in flight cannot undo that request;
+collection rechecks consent before keeping its new result. The latest stored
+result and RAM history can still show earlier observations until superseded or
+cleared through the existing lifecycle.
+The only target is `example.com`: DNS A via the router resolver and HTTPS HEAD
+using the router's own route. No credentials, response body, redirect following,
+client-path assertion or route change. Opening LuCI only reads the cache; it
+does not send probes. This opt-in is independent of the cloud consent marker.
+Reports continue to use existing authorized transport and accept passive v1
+and active v2 network sub-schemas within the same v3 envelope.

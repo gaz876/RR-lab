@@ -30,7 +30,20 @@ with tempfile.TemporaryDirectory(prefix="rr-unified-") as raw:
     helper=here/"drop-privileges";subprocess.run(["cc","-Wall","-Wextra","-Werror","-O2",str(c),"-o",str(helper)],check=True);helper.chmod(0o755)
     count=sync/"count";sent=sync/"sent";response=sync/"response";response.write_text("200");response.chmod(0o644)
     snap={"v":3,"telemetry":{"v":1,"uptime_s":123,"mem_total_kib":524288,"mem_available_kib":250000,"load1_milli":250},"inventory":None,"services":None,"network":None}
-    (sv/"collect.sh").write_text("#!/bin/sh\n[ \"$(id -u)\" = "+str(u.pw_uid)+" ] || exit 99\nprintf x >>"+str(count)+"\nprintf '%s\\n' '"+json.dumps(snap)+"'\n")
+    active={**snap,"network":{"v":2,"wan":"up","wan6":"unknown","tailscale_backend":"unknown",
+        "dns_listener":"unknown","proxy_listener":"unknown","dns":"resolved","internet":"http_ok",
+        "tailnet_peer":"not_tested","client_vpn":"not_tested"}}
+    (sv/"collect.sh").write_text(f"""#!/bin/sh
+[ "$(id -u)" = {u.pw_uid} ] || exit 99
+[ "$#" = 2 ] && [ "$1:$2" = "--network:--active-local" ] || exit 98
+. '{here / 'cache-policy.sh'}'
+printf x >>'{count}'
+if rr_active_probe_enabled; then
+    printf '%s\\n' '{json.dumps(active)}'
+else
+    printf '%s\\n' '{json.dumps(snap)}'
+fi
+""")
     mock=bin/"curl"
     mock.write_text("#!/bin/sh\n[ \"$(id -u)\" = "+str(u.pw_uid)+" ] || exit 99\nIFS= read -r hdr\n[ \"$hdr\" = 'header = \"Authorization: Bearer "+("0"*64)+"\"' ] || exit 98\nwhile [ \"$#\" -gt 0 ]; do if [ \"$1\" = '--data-binary' ]; then printf '%s\\n' \"$2\" >>"+str(sent)+";break;fi;shift;done\ncat "+str(response)+"\n")
     mock.chmod(0o755)
@@ -47,4 +60,18 @@ with tempfile.TemporaryDirectory(prefix="rr-unified-") as raw:
     put("v3-enabled","0\n");tick("--allow-cloud",2);assert count.read_text()=="xxxx"
     history=json.loads((cache/"history.json").read_text())
     assert len(history["samples"])==4 and all(r["snapshot"]==snap for r in history["samples"])
+    put("v3-enabled","1\n");put("v3-cloud-enabled","1\n");put("v3-active-probe-enabled","1\n")
+    response.write_text("200");tick("--allow-cloud",0)
+    assert json.loads((cache/"snapshot.json").read_text())==active
+    assert (cache/"snapshot.json").read_bytes()==sent.read_bytes().splitlines(keepends=True)[-1]
+    assert json.loads((cache/"history.json").read_text())["samples"][-1]["snapshot"]==active
+    marker=cfg/"v3-active-probe-enabled"
+    def passive():
+        tick("--local-only",0)
+        assert json.loads((cache/"snapshot.json").read_text())==snap
+    staging=cfg/".v3-active-probe-next";staging.touch();passive();staging.unlink()
+    marker.chmod(0o644);passive();marker.chmod(0o640)
+    hard=cfg/"linked-active";os.link(marker,hard);passive();hard.unlink()
+    marker.unlink();marker.symlink_to(cfg/"v3-enabled");passive()
+    assert len(sent.read_text().splitlines())==3
     print("unified single collection, identical cache/transport bytes and local cache on cloud failure PASS")

@@ -36,7 +36,7 @@ start_service "$@"
         return r.stdout
     start(1)
     setmarker("0")
-    expected="open\nparam command /bin/sh "+str(here/"unified-loop.sh")+"\nparam term_timeout 120\nparam limits core=0 0 nofile=64 64\nparam nice 10\nclose\n"
+    expected="open\nparam command /bin/sh "+str(here/"unified-loop.sh")+"\nparam term_timeout 145\nparam limits core=0 0 nofile=64 64\nparam nice 10\nclose\n"
     assert start(0)==expected # disabled service can idle; no collection or upload
     setmarker("1");assert start(0)==expected
     start(1,"extra")

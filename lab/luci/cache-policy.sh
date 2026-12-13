@@ -27,3 +27,13 @@ rr_cloud_enabled() {
     [ "$(stat -c '%u:%g:%a:%h:%s' "$cloud" 2>/dev/null)" = "0:$group:640:1:2" ] || return 1
     [ "$(cat "$cloud" 2>/dev/null)" = 1 ] || return 1
 }
+
+# Separate owner opt-in for fixed router-origin DNS/HTTPS, not for cloud delivery.
+rr_active_probe_enabled() {
+    rr_cache_enabled || return 1
+    [ ! -e /etc/rr-diagnostics/.v3-active-probe-next ] && [ ! -L /etc/rr-diagnostics/.v3-active-probe-next ] || return 1
+    active_marker=/etc/rr-diagnostics/v3-active-probe-enabled
+    [ ! -L "$active_marker" ] && [ -f "$active_marker" ] || return 1
+    [ "$(stat -c '%u:%g:%a:%h:%s' "$active_marker" 2>/dev/null)" = "0:$group:640:1:2" ] || return 1
+    [ "$(cat "$active_marker" 2>/dev/null)" = 1 ] || return 1
+}

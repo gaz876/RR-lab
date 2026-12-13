@@ -12,4 +12,4 @@ gid="$(id -g rrdiag)" || exit 3
 here="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
 . "$here/cache-policy.sh"
 rr_cache_enabled || exit 2
-exec /bin/sh "$here/../snapshot-v3/collect.sh" --network
+exec /bin/sh "$here/../snapshot-v3/collect.sh" --network --active-local
