@@ -33,3 +33,20 @@ Receiver host CI 48684585813 PASS. Cloudflare existing DB binding checked read-o
 
 
 Current acceptance checklist and continuation priorities: [project goal](project-goal.md). Report model CI 49026121685 PASS; actual receiver deployment and export remain pending.
+
+## r5 local acceptance checklist
+
+The r4 entry above records the earlier pilot, not the current recommendation. r5 SDK evidence is [run 49049758355](https://github.com/gaz876/RR-lab/actions/runs/49049758355) at `af5a7f8873ab029a9bc14fe1d0c87178e8ab3c2b`. Select **neither** artifact until the actual vendor firmware, target, architecture, ABI, manager and trust path match. These are upstream SDK outputs for mediatek/filogic, AArch64 Cortex-A53:
+
+| Upstream SDK / candidate vendor family | Artifact | Exact package SHA-256 |
+| --- | --- | --- |
+| 25.12.6 / Routerich 4.6.4, APK | [16649730115](https://github.com/gaz876/RR-lab/actions/runs/49049758355/artifacts/16649730115) | `8dac5b15e162913442c9e39078a38f5339a9c4af8c76af5b1b5b9141ef3fa5c8` |
+| 24.10.8 / Routerich 3.12.4, IPK | [16648589996](https://github.com/gaz876/RR-lab/actions/runs/49049758355/artifacts/16648589996) | `5e3a32527b18b731fee3db907e4d54fc5fbc0ded7ce3c52fdad76a78a19a284a` |
+
+Artifacts expire on 2026-12-20 UTC. Verify `SOURCE_COMMIT` and the package bytes against `SHA256SUMS` and the table; these hashes identify the packages inside the archives. Matching checksums are not a production signature and do not authorize an install. The APK signature fixture exercised a disposable re-signed copy only. Do not bypass the vendor manager's trust or dependency checks. Stop if the supported trust path is unavailable. References: [Routerich firmware](https://routerich.ru/firmware), [OpenWrt APK documentation](https://openwrt.org/docs/guide-user/additional-software/apk), [GitHub Actions artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data).
+
+1. **Read-only profile first.** With the owner's agreement and wired local access, record actual Routerich model/revision, firmware and build, architecture, package manager, matching dependencies, and free RAM/storage. Confirm the vendor recovery procedure and reviewed rollback path are available. Keep backups local. Do not copy serials, keys, private addresses or raw config to public GitHub.
+2. **Passive baseline.** Only after separate approval and normal package acceptance, use the first-sample procedure above with the r5 package. Cloud delivery and updater stay off. Keep the active marker absent. Verify local WAN/service readings, and that router DNS A, HTTPS, tailnet and client VPN read `not_tested`. Activate only the reviewed read-only LuCI files; check authorized viewing and refusal without ACL. Opening the page must not start a probe.
+3. **Consent and scope.** Get separate authorization before provisioning the [local active marker](../lab/luci/README.md#r5-router-origin-dns-and-https). Observe one normal tick and confirm fixed `example.com` DNS A and HTTPS HEAD states in status and history. No raw target response, credentials, DNS config changes or route rewrites. Revoke consent locally and verify subsequent ticks return to passive; historical samples may still show completed results. Do not induce failures by changing production DNS, WAN, VPN or firewall.
+4. **Lifecycle and client paths.** With a separately approved test window, verify a clean stop, no leftover probe children, and runtime cache recreation on reboot. Validate the existing direct 2.4 GHz and VPN 5 GHz client paths independently from controlled clients, when those segments are actually configured. Router-origin success does not prove either client path. Do not change routing; if a scenario cannot safely be tested, record `not_tested`.
+5. **Record and stop.** Record evidence by G01/G03/G04/G07, separate observed device facts from laboratory results, and stop on loss of local access, signature or dependency mismatch, unexpected traffic, or interference with existing services. No cloud activation or live updater work is part of this pilot.
