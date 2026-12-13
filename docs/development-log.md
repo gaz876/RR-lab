@@ -272,3 +272,5 @@ Baseline 497bb80, exact CI [49047042591](https://github.com/gaz876/RR-lab/action
 Laboratory: host checks with both target-pinned ucode versions, loopback DNS/TLS cases, mixed passive/active report round-trip and SQLite checks PASS. The expanded GitHub Actions matrix builds r5 APK/IPK and tests restoring the exact r5 artifact after a synthetic r6; it is not evidence of a real r4-to-r5 device upgrade. GitHub CI and physical device acceptance pending at this checkpoint. r4 historical artifacts are unchanged.
 
 Next: confirm exact-head host and native builds; then validate the selected package and the opt-in locally on authorized Routerich hardware, across reboot and stop, and compare actual client direct/VPN paths separately.
+
+r5 branch CI [49048430216](https://github.com/gaz876/RR-lab/actions/runs/49048430216) initially failed because the offline IPK inspector fixture still expected the 58-file r4 package. Updated the r5 expectation to 60 files and the exact resolv dependency, kept r4 validation with its original dependency/layout, and aligned the SDK rollback fixture's final file count. Local archive tests PASS; waiting for the corrected exact-head jobs.

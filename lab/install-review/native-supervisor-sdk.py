@@ -209,7 +209,7 @@ def main():
         original=set()
         for line in (lab/"r5-files.sha256").read_text().splitlines():
             digest,path=line.split("  ./",1);original.add((path,digest))
-        require(restored==original and len(restored)==58 and locked_session())
+        require(restored==original and len(restored)==60 and locked_session())
         native_meta("rr-install-gate","--check",token)
         write_new(lab/"native-cycle-complete",b"fixture-upgrade-rollback-verified\n")
     os.close(session)
