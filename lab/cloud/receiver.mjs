@@ -25,8 +25,8 @@ function inventory(x){
 function service(x){return exact(x,['v','services'])&&x.v===1&&exact(x.services,services)&&services.every(n=>serviceStates.includes(x.services[n]));}
 function network(x){
  return exact(x,['v','wan','wan6','tailscale_backend','dns_listener','proxy_listener','dns','internet','tailnet_peer','client_vpn'])&&
- x.v===1&&wan.includes(x.wan)&&wan.includes(x.wan6)&&tail.includes(x.tailscale_backend)&&listeners.includes(x.dns_listener)&&listeners.includes(x.proxy_listener)&&
- ['dns','internet','tailnet_peer','client_vpn'].every(n=>x[n]==='not_tested');
+ (x.v===1||x.v===2)&&wan.includes(x.wan)&&wan.includes(x.wan6)&&tail.includes(x.tailscale_backend)&&listeners.includes(x.dns_listener)&&listeners.includes(x.proxy_listener)&&
+ ((x.v===1&&x.dns==='not_tested'&&x.internet==='not_tested')||(x.v===2&&['unknown','resolved','nxdomain','timeout','server_failure','refused','no_address'].includes(x.dns)&&['unknown','http_ok','http_response','dns_failure','connect_failure','timeout','tls_failure'].includes(x.internet)))&&['tailnet_peer','client_vpn'].every(n=>x[n]==='not_tested');
 }
 export function valid(x){
  return exact(x,['v','telemetry','inventory','services','network'])&&x.v===3&&metrics(x.telemetry)&&

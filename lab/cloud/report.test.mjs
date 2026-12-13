@@ -19,3 +19,15 @@ for(const bad of [[row(end)],[row(end-61)],[rows[0],rows[0]],rows.slice().revers
 assert.throws(()=>windowFor(end,'__proto__'));assert.throws(()=>windowFor(NaN,'hour'));
 assert(SELECT.includes('minute>=? AND minute<? ORDER BY minute ASC LIMIT 10080'));
 console.log('RR report: hour/day/week, gaps, observed transitions, latest and invalid data refusal PASS');
+
+const active={...x.network,v:2,dns:'resolved',internet:'http_ok'};
+const activeRows=[row(end-4,{network:active}),row(end-3,{network:{...active,dns:'timeout',internet:'dns_failure'}}),row(end-2),row(end-1,{network:active})];
+const ar=summarize(activeRows,end,'hour');
+assert.equal(ar.states.dns_a.resolved,2);
+assert.equal(ar.states.dns_a.timeout,1);
+assert.equal(ar.states.dns_a.not_tested,1);
+assert.equal(ar.states.https.dns_failure,1);
+assert.equal(ar.consecutive_state_changes.dns_a,1);
+assert.equal(ar.consecutive_state_changes.https,1);
+assert.equal(ar.latest.network.internet,'http_ok');
+console.log('RR report preserves passive samples and counts only observed active transitions PASS');

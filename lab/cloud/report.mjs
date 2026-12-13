@@ -4,7 +4,7 @@ export const SELECT="SELECT minute,payload FROM rr_v3_minute_ring WHERE minute>=
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===k.length&&k.every(n=>Object.hasOwn(x,n));
 const int=(x,l,h)=>Number.isSafeInteger(x)&&x>=l&&x<=h;
 const spans={hour:60,day:1440,week:10080};
-const dimensions=['wan','wan6','podkop','sing_box','dnsmasq','tailscale','dns_listener','proxy_listener'];
+const dimensions=['wan','wan6','podkop','sing_box','dnsmasq','tailscale','dns_listener','proxy_listener','dns_a','https'];
 const allowedSpan=x=>typeof x==='string'&&Object.hasOwn(spans,x);
 export function windowFor(end,span){
  if(!allowedSpan(span)||!int(end,10081,100000000))throw Error('invalid_window');
@@ -12,7 +12,7 @@ export function windowFor(end,span){
 }
 function observations(x){
  const s=x.services?.services,n=x.network;
- return {wan:n?.wan??'unknown',wan6:n?.wan6??'unknown',podkop:s?.podkop??'unknown',sing_box:s?.['sing-box']??'unknown',dnsmasq:s?.dnsmasq??'unknown',tailscale:n?.tailscale_backend??'unknown',dns_listener:n?.dns_listener??'unknown',proxy_listener:n?.proxy_listener??'unknown'};
+ return {wan:n?.wan??'unknown',wan6:n?.wan6??'unknown',podkop:s?.podkop??'unknown',sing_box:s?.['sing-box']??'unknown',dnsmasq:s?.dnsmasq??'unknown',tailscale:n?.tailscale_backend??'unknown',dns_listener:n?.dns_listener??'unknown',proxy_listener:n?.proxy_listener??'unknown',dns_a:n?.dns??'not_tested',https:n?.internet??'not_tested'};
 }
 export function summarize(rows,end,span){
  const w=windowFor(end,span);
@@ -31,7 +31,7 @@ export function summarize(rows,end,span){
   longestGap=Math.max(longestGap,missingRun);
   for(const k of dimensions){
    const state=current[k];counts[k][state]=(counts[k][state]??0)+1;
-   if(last!==null&&row.minute===last+1&&prior.states[k]!=='unknown'&&state!=='unknown'&&state!==prior.states[k])transitions[k]++;
+   if(last!==null&&row.minute===last+1&&!['unknown','not_tested'].includes(prior.states[k])&&!['unknown','not_tested'].includes(state)&&state!==prior.states[k])transitions[k]++;
   }
   if(last!==null&&row.minute===last+1&&t.uptime_s<prior.uptime)uptimeDecreases++;
   minMem=minMem===null?t.mem_available_kib:Math.min(minMem,t.mem_available_kib);
@@ -49,5 +49,5 @@ export function summarize(rows,end,span){
   load1_max_milli:maxLoad,uptime_decreases_consecutive:uptimeDecreases,
   states:counts,consecutive_state_changes:transitions,
   latest:prior?.snapshot??null,
-  limitations:['missing_slots_do_not_prove_outage','uptime_decrease_is_not_reboot_proof','dns_internet_tailnet_client_vpn_not_tested','server_receipt_minutes_not_device_clock']};
+  limitations:['missing_slots_do_not_prove_outage','uptime_decrease_is_not_reboot_proof','router_probes_single_target_tailnet_client_vpn_not_tested','server_receipt_minutes_not_device_clock']};
 }

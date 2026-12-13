@@ -34,3 +34,13 @@ minute+=10080;await send(200);assert.equal(rows.size,1);
 minute-=10080;await send(200);assert.equal(rows.get(minute%10080).minute,minute+10080);
 await send(503,undefined,{}, {...env,DB:{prepare(){throw Error('fixture');}}});
 console.log('RR v3 receiver: consent, authentication, strict schema, bounded payload and minute ring PASS');
+
+const active={...snapshot,network:{v:2,wan:'up',wan6:'unknown',tailscale_backend:'unknown',dns_listener:'udp_only',proxy_listener:'unknown',dns:'resolved',internet:'http_ok',tailnet_peer:'not_tested',client_vpn:'not_tested'}};
+assert(valid(active));
+minute+=20000;
+await send(200,JSON.stringify(active));
+assert.equal(JSON.parse(rows.get(minute%10080).payload).network.dns,'resolved');
+for(const patch of [{v:1},{dns:'not_tested'},{internet:'ok'},{client_vpn:'working'},{raw:'SECRET_FIXTURE'}]){
+ await send(400,JSON.stringify({...active,network:{...active.network,...patch}}));
+}
+console.log('RR receiver backward-compatible network v2 DNS/HTTPS observations PASS');
