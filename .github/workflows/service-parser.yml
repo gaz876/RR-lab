@@ -101,7 +101,12 @@ jobs:
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/history-read.test.py
           RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/network/vpn-log-classify.test.py
           sh -n lab/network/vpn-log-collect.sh
-          sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/network/vpn-log-collect.test.py
+          # This fixture uses the real production RAM gate. Mount only inside its
+          # disposable Linux mount namespace, never on a target router.
+          sudo unshare --mount --propagation private /bin/sh -eu -c '
+            mount -t tmpfs -o mode=1777,size=8m tmpfs /tmp
+            exec env RR_UCODE="$1" python3 "$2"
+          ' sh "$RUNNER_TEMP/ucode-bin/ucode" "$GITHUB_WORKSPACE/lab/network/vpn-log-collect.test.py"
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/lifecycle.test.py
           sudo python3 lab/luci/activation-plan.test.py
           sudo python3 lab/luci/activation-transaction.test.py
