@@ -33,6 +33,12 @@ function inventory(x) {
     return true;
 }
 function service(x) {
+    if(type(x)==='object'&&x.v===3) {
+        if(!exact(x,['v','services','observed'])||!bounded(x.observed,0,31)||
+           !exact(x.services,services2))return false;
+        for(let n in services2)if(x.services[n]!=='unknown')return false;
+        return true;
+    }
     if(!exact(x,['v','services'])||(x.v!==1&&x.v!==2)) return false;
     const services=x.v===1?services1:services2;
     const states=['unknown','not_registered','no_instances','running','stopped','partial'];
@@ -58,8 +64,8 @@ function base(x){
 }
 function passive(x){
     return exact(x,['v','wan','wan6','tailscale_backend','dns','internet','tailnet_peer','client_vpn'])&&x.v===1&&
-      index(['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply'],x.wan)>=0&&
-      index(['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply'],x.wan6)>=0&&
+      index(['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply','timed_out','object_visible'],x.wan)>=0&&
+      index(['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply','timed_out','object_visible'],x.wan6)>=0&&
       index(['unknown','running','starting','needs_login','needs_approval','stopped','no_state'],x.tailscale_backend)>=0&&
       x.dns==='not_tested'&&x.internet==='not_tested'&&x.tailnet_peer==='not_tested'&&x.client_vpn==='not_tested';
 }

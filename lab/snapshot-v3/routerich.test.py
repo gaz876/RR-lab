@@ -54,23 +54,24 @@ with tempfile.TemporaryDirectory(prefix="rr-r6-full-") as temp:
 [ "$(id -u)" -ne 0 ] || exit 97
 cat {d/'apk.out'}
 """)
-    (d / "wan.out").write_text(json.dumps(dict(up=True,pending=False,available=True,data="SECRET_FIXTURE"*950)))
-    (d / "dns.out").write_text(json.dumps(dict(dnsmasq=dict(instances=dict(dns=dict(running=True,env="SECRET_FIXTURE"*1300))))))
-    exe("ubus", f"""case "$*" in
-'-t 2 call network.interface.wan status') cat {d/'wan.out'} ;;
-'-t 2 call network.interface.wan6 status') exit 4 ;;
-'-t 1 call service list {{"name":"dnsmasq"}}') cat {d/'dns.out'} ;;
-'-t 1 call service list {{"name":"zeroblock"}}') printf '%s\\n' '{{"zeroblock":{{"instances":{{"z":{{"running":true}}}}}}}}' ;;
-'-t 1 call service list {{"name":"zapret2"}}') exit 6 ;;
-'-t 1 call service list {{"name":"xray"}}') printf '%s\\n' '{{' ;;
-'-t 1 call service list {{"name":"sing-box"}}') printf '%s\\n' '{{"sing-box":{{"instances":{{"m":{{"running":false}}}}}}}}' ;;
-'-t 1 call service list {{"name":"podkop"}}'|'-t 1 call service list {{"name":"tailscale"}}') printf '%s\\n' '{{}}' ;;
+    exe("ubus", """case "$*" in
+'-S -t 2 list network.interface.wan') printf '%s\n' 'network.interface.wan' ;;
+'-S -t 2 list network.interface.wan6') exit 4 ;;
 *) exit 99 ;;
 esac
 """)
-    exe("tailscale", """[ "$*" = 'status --json --peers=false' ] || exit 98
-printf '%s\n' '{"BackendState":"Running","Self":"SECRET_FIXTURE"}'
-""")
+    helper=suite/"lab/services/rr-process-observe"
+    subprocess.run(["cc","-Wall","-Wextra","-Werror","-O2",str(root/"lab/services/rr-process-observe.c"),"-o",str(helper)],check=True)
+    assert subprocess.run([str(helper),"unexpected"],capture_output=True).returncode==2
+    import sys
+    fake="import ctypes,time; assert ctypes.CDLL(None).prctl(15,b'nfqws2',0,0,0)==0; print('ready',flush=True); time.sleep(20)"
+    with subprocess.Popen([sys.executable,'-c',fake],stdout=subprocess.PIPE,text=True) as p:
+        try:
+            assert p.stdout.readline().strip()=="ready"
+            assert int(subprocess.check_output([str(helper)],timeout=3)) & 2
+        finally:
+            p.terminate()
+
     exe("rr-fixture-netstat", """[ "$*" = '-ln' ] || exit 98
 printf '%s\n' 'Proto Recv-Q Send-Q Local Address Foreign Address State' 'udp 0 0 127.0.0.42:53 0.0.0.0:*'
 """)
@@ -96,10 +97,10 @@ printf '%s\n' 'Proto Recv-Q Send-Q Local Address Foreign Address State' 'udp 0 0
     assert snap["inventory"]["packages"]["apk-mbedtls"] == {"state":"installed","version":"3.0.6-r1"}, snap
     assert snap["inventory"]["packages"]["podkop"] == {"state":"installed"}, snap
     assert snap["inventory"]["packages"]["apk-tools"] == {"state":"absent"}, snap
-    assert snap["services"]["services"] == {"podkop":"not_registered","sing-box":"stopped","tailscale":"not_registered","dnsmasq":"running",
-                                            "zeroblock":"running","zapret2":"denied","xray":"invalid_reply"}, snap
-    assert snap["network"]["wan"]=="up" and snap["network"]["wan6"]=="not_visible", snap
-    assert snap["network"]["tailscale_backend"]=="running" and snap["network"]["dns_listener"]=="udp_only", snap
+    assert snap["services"]["v"]==3 and 0<=snap["services"]["observed"]<=31, snap
+    assert all(v=="unknown" for v in snap["services"]["services"].values()),snap
+    assert snap["network"]["wan"]=="object_visible" and snap["network"]["wan6"]=="not_visible", snap
+    assert snap["network"]["tailscale_backend"]=="unknown" and snap["network"]["dns_listener"]=="udp_only", snap
     # Failed or oversized listings cannot manufacture a valid absence.
     (d/"apk.out").write_text("x"*150000)
     snap2, _, _ = collect()

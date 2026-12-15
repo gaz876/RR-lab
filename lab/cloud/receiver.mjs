@@ -5,7 +5,7 @@ const services1=['podkop','sing-box','tailscale','dnsmasq'];
 const services2=[...services1,...['zeroblock','zapret2','xray']];
 const serviceStates=['unknown','not_registered','no_instances','running','stopped','partial'];
 const listeners=['unknown','not_observed','tcp_only','udp_only','tcp_udp'];
-const wan=['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply'];
+const wan=['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply','timed_out','object_visible'];
 const tail=['unknown','running','starting','needs_login','needs_approval','stopped','no_state'];
 const exact=(o,k)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -27,6 +27,8 @@ function inventory(x){
  });
 }
 function service(x){
+ if(x?.v===3)return exact(x,['v','services','observed'])&&integer(x.observed,0,31)&&
+  exact(x.services,services2)&&services2.every(n=>x.services[n]==='unknown');
  if(!exact(x,['v','services'])||(x.v!==1&&x.v!==2))return false;
  const services=x.v===1?services1:services2;
  const states=x.v===1?serviceStates:[...serviceStates,'denied','invalid_reply'];

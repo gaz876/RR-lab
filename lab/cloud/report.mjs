@@ -6,8 +6,10 @@ const int=(x,l,h)=>Number.isSafeInteger(x)&&x>=l&&x<=h;
 const spans={hour:60,day:1440,week:10080};
 const vendorServices=['zeroblock','zapret2','xray'];
 const vendorPackages={'apk_mbedtls':'apk-mbedtls',zeroblock_pkg:'zeroblock',zapret2_pkg:'zapret2',sing_box_rr:'sing-box-rr',xray_core:'xray-core',tailscale_lite:'tailscale-lite'};
-const dimensions=['wan','wan6','podkop','sing_box','dnsmasq','tailscale','dns_listener','proxy_listener','dns_a','https',...vendorServices,...Object.keys(vendorPackages)];
-const unknownStates=['unknown','not_tested','not_visible','denied','invalid_reply'];
+const processNames=['dnsmasq','nfqws2','sing_box','tailscaled','xray'];
+const processDimensions=processNames.map(n=>'proc_'+n);
+const dimensions=['wan','wan6','podkop','sing_box','dnsmasq','tailscale','dns_listener','proxy_listener','dns_a','https',...vendorServices,...Object.keys(vendorPackages),...processDimensions];
+const unknownStates=['unknown','not_tested','not_visible','denied','invalid_reply','timed_out','object_visible'];
 const allowedSpan=x=>typeof x==='string'&&Object.hasOwn(spans,x);
 export function windowFor(end,span){
  if(!allowedSpan(span)||!int(end,10081,100000000))throw Error('invalid_window');
@@ -16,6 +18,8 @@ export function windowFor(end,span){
 function observations(x){
  const s=x.services?.services,n=x.network,p=x.inventory?.packages;
  const vendor=Object.fromEntries(vendorServices.map(k=>[k,s?.[k]??'unknown']));
+ for(const [bit,key] of processDimensions.entries())
+  vendor[key]=x.services?.v===3&&(x.services.observed&(1<<bit))?'observed':'unknown';
  for(const [k,name] of Object.entries(vendorPackages))vendor[k]=p?.[name]?.state??'unknown';
  return {...vendor,wan:n?.wan??'unknown',wan6:n?.wan6??'unknown',podkop:s?.podkop??'unknown',sing_box:s?.['sing-box']??'unknown',dnsmasq:s?.dnsmasq??'unknown',tailscale:n?.tailscale_backend??'unknown',dns_listener:n?.dns_listener??'unknown',proxy_listener:n?.proxy_listener??'unknown',dns_a:n?.dns??'not_tested',https:n?.internet??'not_tested'};
 }

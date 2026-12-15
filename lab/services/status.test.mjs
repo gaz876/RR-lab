@@ -26,29 +26,20 @@ test('actual ucode parser classifies finite procd states',()=>{
   ]) assert.equal(parse('dnsmasq',input),expected,input);
   assert.equal(parse('unexpected','{}'),'invalid_reply');
 });
-test('collector emits only fixed names and enumerated states; failed queries are unknown',()=>{
-  const dir=mkdtempSync(join(tmpdir(),'rr-services-fixture-'));
-  try {
-    const script=readFileSync(collect,'utf8').replace('PATH=/usr/sbin:/usr/bin:/sbin:/bin','PATH='+dir);
-    writeFileSync(join(dir,'collect.sh'),script);
-    copyFileSync(parser,join(dir,'status.uc'));
-    for(const cmd of ['dirname','mktemp','rm','wc','timeout']) {
-      const r=spawnSync('/bin/sh',['-c','command -v '+cmd],{encoding:'utf8'});
-      assert.equal(r.status,0);symlinkSync(r.stdout.trim(),join(dir,cmd));
-    }
-    symlinkSync(ucode,join(dir,'ucode'));
-    const mock=join(dir,'ubus');
-    writeFileSync(mock,'#!/bin/sh\n[ "$#" -eq 5 ] && [ "$1 $2 $3 $4" = "-t 1 call service" ] && exit 99\n'+
-      '[ "$#" -eq 6 ] && [ "$1 $2 $3 $4 $5" = "-t 1 call service list" ] || exit 2\n'+
-      'case "$6" in\n'+
-      '\'{"name":"dnsmasq"}\') printf \'%s\\n\' \'{"dnsmasq":{"instances":{"SECRET_FIXTURE":{"running":true,"command":["SECRET_FIXTURE"],"env":{"TOKEN":"SECRET_FIXTURE"}}}}}\' ;;\n'+
-      '\'{"name":"podkop"}\') printf \'%s\\n\' \'{}\' ;;\n'+
-      '\'{"name":"sing-box"}\') printf \'%s\\n\' \'{"sing-box":{"instances":{"x":{"running":true}}}}\' ; exit 1 ;;\n'+
-      '\'{"name":"tailscale"}\') printf \'%s\\n\' \'{\' ;;\n\'{"name":"zeroblock"}\') exit 6 ;;\n\'{"name":"zapret2"}\') printf \'%s\\n\' \'{}\' ;;\n*) exit 2;;\nesac\n');
-    chmodSync(mock,0o700);
-    const r=spawnSync('/bin/sh',[join(dir,'collect.sh')],{encoding:'utf8',timeout:20000});
-    assert.equal(r.status,0,r.stderr);
-    assert.deepEqual(JSON.parse(r.stdout),{v:2,services:{podkop:'not_registered','sing-box':'unknown',tailscale:'invalid_reply',dnsmasq:'running',zeroblock:'denied',zapret2:'not_registered',xray:'unknown'}});
-    assert.ok(!r.stdout.includes('SECRET_FIXTURE'));
-  } finally {rmSync(dir,{recursive:true,force:true});}
+test('r7 collector publishes bounded comm evidence, never makes procd calls',()=>{
+ const d=mkdtempSync(join(tmpdir(),'rr7-service-'));
+ try{
+   writeFileSync(join(d,'collect.sh'),readFileSync(collect,'utf8'));
+   const binary=join(d,'rr-process-observe');
+   const run=()=>spawnSync('/bin/sh',[join(d,'collect.sh')],{encoding:'utf8',timeout:4500});
+   for(const [reply,result] of [['31',31],['32',0],['9',9],['080',0],['31 SECRET_FIXTURE',0]]){
+     writeFileSync(binary,'#!/bin/sh\nprintf "%s\\n" "'+reply+'"\n',{mode:0o700});
+     const r=run();assert.equal(r.status,0,r.stderr);
+     const x=JSON.parse(r.stdout);
+     assert.equal(x.v,3);assert.equal(x.observed,result);
+     assert.equal(Object.keys(x.services).length,7);
+     assert.ok(Object.values(x.services).every(s=>s==='unknown'));
+     assert.ok(!r.stdout.includes('SECRET_FIXTURE'));
+   }
+ }finally{rmSync(d,{recursive:true,force:true});}
 });

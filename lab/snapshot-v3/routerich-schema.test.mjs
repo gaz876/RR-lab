@@ -64,6 +64,15 @@ test('r6 worst permitted output, publish and history, LuCI, receiver and report;
    const receiver=handler((x,y)=>x.every((v,n)=>v===y[n]),()=>minute*60000);
    const send=x=>receiver.fetch(new Request('https://rr.invalid/v3/telemetry',{method:'POST',headers:{authorization:'Bearer '+auth,'content-type':'application/json'},body:x}),env);
    assert.equal((await send(raw)).status,200);
+   const v7={...snapshot,services:{v:3,observed:31,services:Object.fromEntries(Object.keys(s.services).map(k=>[k,'unknown']))},
+     network:{...snapshot.network,wan:'object_visible',wan6:'timed_out'}};
+   const wire=JSON.stringify(v7);
+   assert.deepEqual(good(invoke(paths[2].pathname,[],wire)),v7);
+   assert.ok(Buffer.byteLength(wire)<2048);
+   assert.equal((await send(wire)).status,200);
+   assert.equal(summarize([saved],minute+1,'hour').states.proc_tailscaled.observed,1);
+   assert.equal((await send(JSON.stringify({...v7,services:{...v7.services,observed:32}}))).status,400);
+   assert.equal((await send(raw)).status,200);
    const after={...snapshot,services:{...s,services:{...s.services,xray:'denied'}}};
    const result=summarize([saved,{minute:minute+1,payload:JSON.stringify(after)}],minute+2,'hour');
    assert.equal(result.states.apk_mbedtls.installed,2);

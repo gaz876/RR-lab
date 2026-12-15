@@ -20,6 +20,7 @@ on:
       - 'lab/luci/**'
       - 'lab/pilot/rr-vendor-parent.c'
       - 'lab/network/**'
+      - 'lab/services/**'
       - 'lab/snapshot-v3/**'
   workflow_dispatch:
 permissions:
@@ -150,7 +151,7 @@ jobs:
           test "${#output[@]}" -eq 1
           test -s "${output[0]}"
           grep -qx 'PKG_VERSION:=0.1.0' package/rr-diagnostics-v3/Makefile
-          grep -qx 'PKG_RELEASE:=6' package/rr-diagnostics-v3/Makefile
+          grep -qx 'PKG_RELEASE:=7' package/rr-diagnostics-v3/Makefile
           sha256sum "${output[0]}"
           ls -l "${output[0]}"
           mkdir -p "$RUNNER_TEMP/package-artifact"
@@ -240,7 +241,7 @@ jobs:
           test "$(stat -c '%a' "$facts")" = 755
           cmp "$GITHUB_WORKSPACE/lab/update/rr-update-facts" "$facts"
           sh -n "$facts"
-          test "$(find "$base" -type f | wc -l)" -eq 60
+          test "$(find "$base" -type f | wc -l)" -eq 61
           test ! -x "$base/lab/update/rr-update.init"
           test ! -e "$root/etc/init.d/rr-update"
           test ! -e "$root/etc/rr-update"
@@ -254,6 +255,11 @@ jobs:
           test ! -e "$root/usr/libexec/rr-diagnostics"
           test ! -e "$root/etc/rr-diagnostics"
           test -z "$(find "$root/etc" -name '*rr-diagnostics*' -print)"
+          observer="$base/lab/services/rr-process-observe"
+          test -f "$observer" && test ! -L "$observer" && test ! -u "$observer" && test ! -g "$observer"
+          test "$(stat -c '%a' "$observer")" = 755
+          readelf -h "$observer" | grep -Eq 'Machine:.*AArch64'
+          readelf -l "$observer" | grep -F 'ld-musl-aarch64.so.1'
           helper="$root/usr/sbin/rr-vendor-parent"
           test -f "$helper" && test ! -L "$helper"
           test "$(stat -c '%a' "$helper")" = 755
@@ -266,19 +272,19 @@ jobs:
           mkdir "$root/etc/rr-diagnostics"
           printf '%s\n' synthetic > "$root/etc/rr-diagnostics/owner-fixture"
           # Native upgrade/downgrade exercise confined to this disposable root.
-          # r7 is a synthetic successor; r6 is the real SDK rollback target.
-          (cd "$base" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$lab/r6-files.sha256"
+          # r8 is a synthetic successor; r7 is the real SDK rollback target.
+          (cd "$base" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$lab/r7-files.sha256"
           if [ "$EXTENSION" = ipk ]; then
             "${manager[@]}" list-installed | sort > "$lab/before.list"
           else
             "$host/apk" --root "$root" --no-network --arch aarch64_cortex-a53 list -I | sort > "$lab/before.list"
           fi
           mkdir -p "$lab/successor/usr/libexec/rr-diagnostics-v3"
-          printf '%s\n' synthetic-successor > "$lab/successor/usr/libexec/rr-diagnostics-v3/fixture-r7"
+          printf '%s\n' synthetic-successor > "$lab/successor/usr/libexec/rr-diagnostics-v3/fixture-r8"
           if [ "$EXTENSION" = ipk ]; then
-            python3 "$GITHUB_WORKSPACE/lab/install-review/make-rollback-ipk.py" "$lab/successor" "$lab/rr-diagnostics-v3_0.1.0-r7_aarch64_cortex-a53.ipk"
+            python3 "$GITHUB_WORKSPACE/lab/install-review/make-rollback-ipk.py" "$lab/successor" "$lab/rr-diagnostics-v3_0.1.0-r8_aarch64_cortex-a53.ipk"
           else
-            "$host/apk" mkpkg --info 'name:rr-diagnostics-v3' --info 'version:0.1.0-r7' --info 'arch:aarch64_cortex-a53' --files "$lab/successor" --output "$lab/rr-diagnostics-v3-r7.apk"
+            "$host/apk" mkpkg --info 'name:rr-diagnostics-v3' --info 'version:0.1.0-r8' --info 'arch:aarch64_cortex-a53' --files "$lab/successor" --output "$lab/rr-diagnostics-v3-r8.apk"
           fi
           python3 "$GITHUB_WORKSPACE/lab/install-review/native-supervisor-sdk.py" "$lab" "$EXTENSION"
           test -f "$root/etc/rr-install-in-progress/transaction.sha256"
@@ -291,15 +297,15 @@ jobs:
             "$host/apk" --root "$root" --no-network --arch aarch64_cortex-a53 list -I | sort > "$lab/after.list"
           fi
           cmp "$lab/before.list" "$lab/after.list"
-          test ! -e "$base/fixture-r7"
+          test ! -e "$base/fixture-r8"
           test -f "$helper" && test ! -L "$helper"
           sha256sum -c "$lab/vendor-helper.sha256"
           (cd "$base" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$lab/restored-files.sha256"
-          cmp "$lab/r6-files.sha256" "$lab/restored-files.sha256"
-          test "$(find "$base" -type f | wc -l)" -eq 60
+          cmp "$lab/r7-files.sha256" "$lab/restored-files.sha256"
+          test "$(find "$base" -type f | wc -l)" -eq 61
           test "$(cat "$root/etc/rr-diagnostics/owner-fixture")" = synthetic
           test "$(cat "$root/etc/rr-update/owner-fixture")" = synthetic
-          printf 'Native upgrade/rollback fixture restored exact r6 bytes and installed package list\n'
+          printf 'Native upgrade/rollback fixture restored exact r7 bytes and installed package list\n'
           if [ "$EXTENSION" = ipk ]; then
             "${manager[@]}" remove rr-diagnostics-v3
           else
@@ -348,7 +354,7 @@ jobs:
       - name: Retain verified lab package for offline inspection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: rr-diagnostics-v3-0.1.0-6-${{ matrix.version }}-${{ matrix.extension }}
+          name: rr-diagnostics-v3-0.1.0-7-${{ matrix.version }}-${{ matrix.extension }}
           path: ${{ runner.temp }}/package-artifact/
           if-no-files-found: error
           retention-days: 7

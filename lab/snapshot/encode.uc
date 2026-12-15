@@ -33,6 +33,12 @@ function inventory(x) {
     return true;
 }
 function service(x) {
+    if(type(x)==='object'&&x.v===3) {
+        if(!exact(x,['v','services','observed'])||!bounded(x.observed,0,31)||
+           !exact(x.services,services2))return false;
+        for(let n in services2)if(x.services[n]!=='unknown')return false;
+        return true;
+    }
     if(!exact(x,['v','services'])||(x.v!==1&&x.v!==2)) return false;
     const services=x.v===1?services1:services2;
     const states=['unknown','not_registered','no_instances','running','stopped','partial'];

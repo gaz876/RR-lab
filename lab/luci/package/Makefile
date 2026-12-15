@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rr-diagnostics-v3
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=6
+PKG_RELEASE:=7
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-$(PKG_VERSION)
 
 include $(INCLUDE_DIR)/package.mk
@@ -22,6 +22,7 @@ endef
 
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
+	$(CP) ./lab/services/rr-process-observe.c $(PKG_BUILD_DIR)/
 	$(CP) ./lab/pilot/rr-vendor-parent.c $(PKG_BUILD_DIR)/
 	$(CP) ./lab/luci/drop-privileges.c $(PKG_BUILD_DIR)/
 	$(CP) ./lab/update/rr-fetch.c $(PKG_BUILD_DIR)/
@@ -37,6 +38,7 @@ define Build/Configure
 endef
 
 define Build/Compile
+	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-process-observe.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/rr-process-observe
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-vendor-parent.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/rr-vendor-parent
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/drop-privileges.c $(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/drop-privileges
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_CPPFLAGS) -std=c11 -Wall -Wextra -Werror $(PKG_BUILD_DIR)/rr-fetch.c $(TARGET_LDFLAGS) -lcurl -o $(PKG_BUILD_DIR)/rr-fetch
@@ -51,6 +53,8 @@ endef
 # LuCI/rpcd/init templates stay under libexec until owner approval.
 # The passive vendor-parent check has a fixed bare-system path for pilot wrappers.
 define Package/rr-diagnostics-v3/install
+	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/lab/services
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-process-observe $(1)/usr/libexec/rr-diagnostics-v3/lab/services/rr-process-observe
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/rr-vendor-parent $(1)/usr/sbin/rr-vendor-parent
 	$(INSTALL_DIR) $(1)/usr/libexec/rr-diagnostics-v3/src

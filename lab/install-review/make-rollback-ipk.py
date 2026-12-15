@@ -4,8 +4,8 @@ import io, pathlib, sys, tarfile
 if len(sys.argv)!=3:raise SystemExit(2)
 root,out=map(pathlib.Path,sys.argv[1:])
 assert root.name=="successor" and root.parent.name.startswith("rr-package-test.")
-assert out.parent==root.parent and out.name=="rr-diagnostics-v3_0.1.0-r7_aarch64_cortex-a53.ipk"
-relative="usr/libexec/rr-diagnostics-v3/fixture-r7"
+assert out.parent==root.parent and out.name=="rr-diagnostics-v3_0.1.0-r8_aarch64_cortex-a53.ipk"
+relative="usr/libexec/rr-diagnostics-v3/fixture-r8"
 assert (root/relative).read_bytes()==b"synthetic-successor\n"
 def pack(entries):
     b=io.BytesIO()
@@ -15,7 +15,7 @@ def pack(entries):
             if data is None:m.type=tarfile.DIRTYPE;t.addfile(m)
             else:m.size=len(data);t.addfile(m,io.BytesIO(data))
     return b.getvalue()
-control=b"Package: rr-diagnostics-v3\nVersion: 0.1.0-r7\nArchitecture: aarch64_cortex-a53\nSection: utils\nInstalled-Size: 20\nDescription: disposable rollback fixture only\n"
+control=b"Package: rr-diagnostics-v3\nVersion: 0.1.0-r8\nArchitecture: aarch64_cortex-a53\nSection: utils\nInstalled-Size: 20\nDescription: disposable rollback fixture only\n"
 data=[("./",None,0o755)]
 parts=relative.split("/")
 data.extend(("./"+"/".join(parts[:i]),None,0o755) for i in range(1,len(parts)))

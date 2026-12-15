@@ -68,8 +68,8 @@ def inspect(blob,expected,version):
         fields[key]=value;last=key
     if set(fields)-{"Package","Version","Architecture","Depends","Source","SourceName","Section","SourceDateEpoch","Installed-Size","Description","Maintainer","License","Homepage"}:raise ValueError("unknown_field")
     if (fields.get("Package"),fields.get("Version"),fields.get("Architecture"))!=("rr-diagnostics-v3",version,"aarch64_cortex-a53"):raise ValueError("identity")
-    deps=DEPS|({"ucode-mod-resolv"} if version in {"0.1.0-r5","0.1.0-r6"} else set())
-    if version=="0.1.0-r6":deps|={"coreutils-stat","coreutils-timeout","coreutils-od"}
+    deps=DEPS|({"ucode-mod-resolv"} if version in {"0.1.0-r5","0.1.0-r6","0.1.0-r7"} else set())
+    if version in {"0.1.0-r6","0.1.0-r7"}:deps|={"coreutils-stat","coreutils-timeout","coreutils-od"}
     if set(fields.get("Depends","").split(", "))!=deps:raise ValueError("dependencies")
     data=tar_entries(outer["data.tar.gz"][1],8*1024*1024)
     files=regular(data)

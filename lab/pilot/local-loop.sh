@@ -1,5 +1,5 @@
 #!/bin/sh
-# Local-only pilot loop for inert r6. Never performs a cloud-enabled tick.
+# Local-only pilot loop for inert r7. Never performs a cloud-enabled tick.
 set -efu
 [ "$#" -eq 1 ] && [ "$(id -u)" = 0 ] || exit 2
 case "$1" in --prepare-boot|--run) action="$1";; *) exit 2;; esac

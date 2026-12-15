@@ -1,5 +1,5 @@
 // Strict candidate, not yet integrated into any snapshot or cloud sender.
-const wan=new Set(['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply']);
+const wan=new Set(['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply','timed_out','object_visible']);
 const ts=new Set(['unknown','running','starting','needs_login','needs_approval','stopped','no_state']);
 const fields=['v','wan','wan6','tailscale_backend','dns','internet','tailnet_peer','client_vpn'];
 export function validateNetwork(x){
