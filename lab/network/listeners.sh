@@ -10,7 +10,7 @@ for c in netstat timeout awk; do command -v "$c" >/dev/null 2>&1 || { printf '%s
 dir="$(mktemp -d /tmp/rr-listeners.XXXXXX)" || exit 3
 trap 'rm -rf "$dir"' EXIT
 trap 'exit 1' HUP INT TERM
-if (ulimit -f 128; timeout -s KILL 3 netstat -ln) >"$dir/reply" 2>/dev/null &&
+if (ulimit -f 128 && timeout -s KILL 3 netstat -ln) >"$dir/reply" 2>/dev/null &&
    [ "$(wc -c <"$dir/reply")" -le 65536 ]; then
     if value="$(awk '
       /^Proto[ \t]+Recv-Q[ \t]+Send-Q[ \t]+Local Address[ \t]+Foreign Address/ {header=1; seen=1; next}

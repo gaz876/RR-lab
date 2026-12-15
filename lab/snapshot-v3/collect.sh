@@ -14,13 +14,13 @@ dir="$(mktemp -d /tmp/rr-snapshot-v3.XXXXXX)" || exit 3
 trap 'rm -rf "$dir"' EXIT
 trap 'exit 1' HUP INT TERM
 command -v ucode >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || exit 3
-(ulimit -f 8; timeout -s KILL 45 /bin/sh "$here/../snapshot/collect.sh") >"$dir/base" 2>/dev/null || exit 3
-(ulimit -f 8; timeout -s KILL 18 /bin/sh "$here/../network/collect.sh") >"$dir/passive" 2>/dev/null || : >"$dir/passive"
-(ulimit -f 8; timeout -s KILL 5 /bin/sh "$here/../network/listeners.sh") >"$dir/listeners" 2>/dev/null || : >"$dir/listeners"
+(ulimit -S -f 8 && timeout -s KILL 45 /bin/sh "$here/../snapshot/collect.sh") >"$dir/base" 2>/dev/null || exit 3
+(ulimit -S -f 8 && timeout -s KILL 18 /bin/sh "$here/../network/collect.sh") >"$dir/passive" 2>/dev/null || : >"$dir/passive"
+(ulimit -S -f 8 && timeout -s KILL 5 /bin/sh "$here/../network/listeners.sh") >"$dir/listeners" 2>/dev/null || : >"$dir/listeners"
 if [ "$active" -eq 1 ]; then
     . "$here/../luci/cache-policy.sh"
     if rr_active_probe_enabled; then
-        (ulimit -f 2; timeout -s KILL 14 /bin/sh "$here/../network/probe.sh" --probe) >"$dir/active" 2>/dev/null || : >"$dir/active"
+        (ulimit -S -f 2 && timeout -s KILL 14 /bin/sh "$here/../network/probe.sh" --probe) >"$dir/active" 2>/dev/null || : >"$dir/active"
         # Revocation during a probe discards the new results.
         rr_active_probe_enabled || : >"$dir/active"
     fi

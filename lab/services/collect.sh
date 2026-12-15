@@ -16,7 +16,7 @@ for name in podkop sing-box tailscale dnsmasq; do
     if [ -r "$parser" ] && command -v ubus >/dev/null 2>&1 &&
         command -v ucode >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
         # Both the fixed query and the parser are bounded. Never emit raw replies.
-        if (ulimit -f 128; timeout -s KILL 3 ubus -t 2 call service list "{\"name\":\"$name\"}") >"$dir/reply" 2>/dev/null &&
+        if (ulimit -f 128 && timeout -s KILL 3 ubus -t 2 call service list "{\"name\":\"$name\"}") >"$dir/reply" 2>/dev/null &&
             [ "$(wc -c <"$dir/reply")" -le 65536 ]; then
             if value="$(timeout -s KILL 2 ucode "$parser" "$name" <"$dir/reply" 2>/dev/null)"; then
                 case "$value" in

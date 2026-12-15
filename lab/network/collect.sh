@@ -15,7 +15,7 @@ state() {
     value=unknown
     if [ -r "$parser" ] && command -v timeout >/dev/null 2>&1 &&
         command -v ucode >/dev/null 2>&1 && command -v "$1" >/dev/null 2>&1; then
-        if (ulimit -f 128; timeout -s KILL 3 "$@") >"$dir/reply" 2>/dev/null &&
+        if (ulimit -f 128 && timeout -s KILL 3 "$@") >"$dir/reply" 2>/dev/null &&
             [ "$(wc -c <"$dir/reply")" -le 65536 ]; then
             if result="$(timeout -s KILL 2 ucode "$parser" "$kind" "$dir/reply" 2>/dev/null)"; then
                 case "$kind:$result" in

@@ -36,6 +36,15 @@ with tempfile.TemporaryDirectory(prefix="rr-unified-") as raw:
     (sv/"collect.sh").write_text(f"""#!/bin/sh
 [ "$(id -u)" = {u.pw_uid} ] || exit 99
 [ "$#" = 2 ] && [ "$1:$2" = "--network:--active-local" ] || exit 98
+# Real non-root nested capture: the final JSON limit must not cap raw replies.
+(
+    ulimit -S -f 8 && (
+        ulimit -f 256 &&
+        dd if=/dev/zero of='{sync / 'limit-test'}' bs=1024 count=16 2>/dev/null
+    )
+) || exit 97
+[ "$(wc -c <'{sync / 'limit-test'}')" = 16384 ] || exit 96
+if (ulimit -f 257) 2>/dev/null; then exit 95; fi
 . '{here / 'cache-policy.sh'}'
 printf x >>'{count}'
 if rr_active_probe_enabled; then
