@@ -364,3 +364,7 @@ Both artifacts are tied to `a7cf9f8f9c017ed35d58e2330984a931c844d5d1`. The [SDK 
 | [IPK 24.10.8](https://github.com/gaz876/RR-lab/actions/runs/49479726854/artifacts/16850229493) | `35ad2c08d71a63e892f37b13af97c9af8b00802200b61ee4fa8555475ed95b2a` |
 
 No owner signature, release-channel publishing, hardware/SSD power-cut test, or Routerich NAND write measurement. [Go Linux signal table](https://github.com/golang/go/blob/master/src/runtime/sigtab_linux_generic.go) identifies SIGXFSZ as a notification signal; actual signal disposition and the originating file operation in the vendor Tailscale binary were not independently observed.
+
+## r8 — stock Routerich zram without writeback
+
+Base: r7 `faf37014571e17550309d9cf22338d7479f0599a`. Owner hardware evidence: RR-4.6.0, Linux 6.12.112, zram0 swap 247804 KiB, no writeback attribute group. The old gate rejected the stock build by requiring backing_dev. r8 checks the actual swap type, block identity and sysfs, baseline zram attributes and coherent all-present/all-absent writeback groups. Disk, partial, contradictory and unknown cases still fail closed. No changes to the report format, package dependencies, configuration or Routerich. See [policy and hardware acceptance](r8-zram-ru.md).

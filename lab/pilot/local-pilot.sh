@@ -1,5 +1,5 @@
 #!/bin/sh
-# Owner-run, local-only pilot for the verified inert r7 package.
+# Owner-run, local-only pilot for the verified inert r8 package.
 # Not an installer. No service activation, cloud requests or network changes.
 set -efu
 [ "$#" -eq 1 ] && [ "$(id -u)" = 0 ] || exit 2
@@ -35,11 +35,11 @@ file(){ [ ! -L "$1" ] && [ -f "$1" ] && [ "$(stat -c '%u:%g:%a:%h' "$1")" = "$2:
 for cmd in stat timeout ucode ubus sha256sum mkdir chgrp chmod od tr wc; do command -v "$cmd" >/dev/null || fail "missing_$cmd"; done
 if command -v opkg >/dev/null && ! command -v apk >/dev/null; then
     v="$(timeout -s KILL 3 opkg list-installed rr-diagnostics-v3)" || fail package_query_failed
-    [ "$v" = 'rr-diagnostics-v3 - 0.1.0-r7' ] || fail wrong_package_version
+    [ "$v" = 'rr-diagnostics-v3 - 0.1.0-r8' ] || fail wrong_package_version
     manager=opkg
 elif command -v apk >/dev/null && ! command -v opkg >/dev/null; then
     v="$(timeout -s KILL 3 apk list -I rr-diagnostics-v3)" || fail package_query_failed
-    printf '%s\n' "$v" | grep -Eq '^rr-diagnostics-v3-0\.1\.0-r7 aarch64_cortex-a53( [ -~]*)?$' || fail wrong_package_version
+    printf '%s\n' "$v" | grep -Eq '^rr-diagnostics-v3-0\.1\.0-r8 aarch64_cortex-a53( [ -~]*)?$' || fail wrong_package_version
     manager=apk
 else fail package_manager_unknown; fi
 for p in / /usr /etc /usr/libexec "$base" "$base/lab" "$here"; do vendor_parent "$p" || fail unsafe_package_path; done
@@ -74,7 +74,7 @@ for name in rr-update rr-diagnostics-v3 rr-diagnostics rr-diagnostics-v2; do
     [ "$(printf '%s' "$result" | tr -d ' \t\r\n')" = '{}' ] || fail existing_rr_service
 done
 if [ "$action" = --check ]; then
-    printf 'manager=%s package=r7 configuration=%s cache=%s\n' "$manager" "$conf_state" "$cache_state"
+    printf 'manager=%s package=r8 configuration=%s cache=%s\n' "$manager" "$conf_state" "$cache_state"
     exit 0
 fi
 if [ "$action" = --prepare-local ]; then
