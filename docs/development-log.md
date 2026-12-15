@@ -353,3 +353,14 @@ Base 21f6d829bf9f8643dd927fa209b3eac1093f3722. [Hardware evidence, security deci
 ### r7 NAND acceptance gate
 
 See [RAM-only operation, opt-in SSD, and read-only NAND audit](r7-nand-policy-ru.md). The first r7 diagnostic build predates this gate; do not use its artifacts for acceptance. The guarded branch uses a real tmpfs/swap preflight and keeps background native update staging disabled. No live overlay, SSD, or flash observed or changed.
+
+### r7 NAND-guarded build handoff
+
+Both artifacts are tied to `a7cf9f8f9c017ed35d58e2330984a931c844d5d1`. The [SDK run](https://github.com/gaz876/RR-lab/actions/runs/49479726854) passed both profiles, isolated installation/removal, synthetic successor update and exact restoration of the r7 bytes. The [ucode and RAM tests](https://github.com/gaz876/RR-lab/actions/runs/49480340920) passed both pinned interpreter versions, after moving the VPN regression to a disposable tmpfs mount namespace (CI-only change, no package code change). The [install-review](https://github.com/gaz876/RR-lab/actions/runs/49479726891), [signed-update contract](https://github.com/gaz876/RR-lab/actions/runs/49479726872), and [target verifier](https://github.com/gaz876/RR-lab/actions/runs/49479726941) passed. Downloaded ZIP digests, internal package checksums and SOURCE_COMMIT were checked.
+
+| Artifact | SHA-256 of package |
+|---|---|
+| [APK 25.12.6](https://github.com/gaz876/RR-lab/actions/runs/49479726854/artifacts/16851117723) | `97145a21b890decc407c2d450ba1478cbcdca204dafe741ee8fb29e40ccb76c0` |
+| [IPK 24.10.8](https://github.com/gaz876/RR-lab/actions/runs/49479726854/artifacts/16850229493) | `35ad2c08d71a63e892f37b13af97c9af8b00802200b61ee4fa8555475ed95b2a` |
+
+No owner signature, release-channel publishing, hardware/SSD power-cut test, or Routerich NAND write measurement. [Go Linux signal table](https://github.com/golang/go/blob/master/src/runtime/sigtab_linux_generic.go) identifies SIGXFSZ as a notification signal; actual signal disposition and the originating file operation in the vendor Tailscale binary were not independently observed.
