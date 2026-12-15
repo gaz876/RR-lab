@@ -106,7 +106,7 @@ jobs:
           sudo unshare --mount --propagation private /bin/sh -eu -c '
             mount -t tmpfs -o mode=1777,size=8m tmpfs /tmp
             exec env RR_UCODE="$1" python3 "$2"
-          ' sh "$RUNNER_TEMP/ucode-bin/ucode" "$GITHUB_WORKSPACE/lab/network/vpn-log-collect.test.py"
+          ' sh "$RUNNER_TEMP/ucode-bin/ucode" "$GITHUB_WORKSPACE/lab/storage/vpn-fixture.test.py"
           sudo env RR_UCODE="$RUNNER_TEMP/ucode-bin/ucode" python3 lab/luci/lifecycle.test.py
           sudo python3 lab/luci/activation-plan.test.py
           sudo python3 lab/luci/activation-transaction.test.py
