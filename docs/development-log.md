@@ -368,3 +368,14 @@ No owner signature, release-channel publishing, hardware/SSD power-cut test, or 
 ## r8 — stock Routerich zram without writeback
 
 Base: r7 `faf37014571e17550309d9cf22338d7479f0599a`. Owner hardware evidence: RR-4.6.0, Linux 6.12.112, zram0 swap 247804 KiB, no writeback attribute group. The old gate rejected the stock build by requiring backing_dev. r8 checks the actual swap type, block identity and sysfs, baseline zram attributes and coherent all-present/all-absent writeback groups. Disk, partial, contradictory and unknown cases still fail closed. No changes to the report format, package dependencies, configuration or Routerich. See [policy and hardware acceptance](r8-zram-ru.md).
+
+### r8 — verified build handoff
+
+The [OpenWrt SDK matrix](https://github.com/gaz876/RR-lab/actions/runs/49483603019) passed for packaged source `952b6c79e635d803bb816f7d73c2d2798d802f03` on both profiles. The native package-manager cycle used an isolated root: real r8 install, synthetic r9 upgrade, exact restoration of the r8 payload, and removal. The APK signature fixture used a disposable key and did not change the deliverable. The [install-review](https://github.com/gaz876/RR-lab/actions/runs/49483603042) and [final ucode/storage matrix](https://github.com/gaz876/RR-lab/actions/runs/49484448479) passed. 53 RAM-policy cases passed on the system shell and BusyBox ash. Two test-only follow-ups isolated the fixture commands from BusyBox standalone applets and the VPN fixture from runner swap metadata; neither changed the installed sources or required a repeated SDK build.
+
+| Artifact | Package SHA-256 | Artifact ZIP SHA-256 |
+|---|---|---|
+| [APK 25.12.6](https://github.com/gaz876/RR-lab/actions/runs/49483603019/artifacts/16852468111) | `6bf61bd77ad918e8676f45ccdc5b106baca7c9f1e87b1b87ad41bd9db36c1c98` | `98f8b63f3f288f1c779ef8180f45ee7483934ee8d3817ce7a808d29660fce010` |
+| [IPK 24.10.8](https://github.com/gaz876/RR-lab/actions/runs/49483603019/artifacts/16852436902) | `c977eb1875c6d294c2ca63bb090e1757143b00c9a8c83a017d83bf687090c31a` | `61821d926a679c99e5a2bde224e845d3df0908710bf39a2c07334d2b69a847d5` |
+
+Verified downloaded ZIP bytes, internal package checksums and SOURCE_COMMIT. No owner signature or release-channel publication. AX3000 acceptance on stock swap, real NAND/overlay audit and physical rollback are still pending. No router, cloud or system settings changed.
