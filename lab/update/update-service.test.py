@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix="rr-loop-test-") as raw:
     recovery("idle")
     script("rr-time-refresh.sh","exit 99",0o644)
     tick=here/"update-tick.sh"
-    tick.write_text((ROOT/"update-tick.sh").read_text().replace("/usr/libexec/rr-diagnostics-v3/lab/update",str(here)).replace("/etc/rr-update",str(conf)).replace("rrupdate","nobody"))
+    tick.write_text((ROOT/"update-tick.sh").read_text().replace("exit 2 # RR_R7_NAND: no automatic update staging\n","").replace("/usr/libexec/rr-diagnostics-v3/lab/update",str(here)).replace("/etc/rr-update",str(conf)).replace("rrupdate","nobody"))
     # rr-update-facts/drop filenames are not changed by account substitution.
     def run(expect,order):
         calls.write_text("")

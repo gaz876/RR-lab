@@ -14,6 +14,7 @@ with tempfile.TemporaryDirectory(prefix="rr-boot-pilot-") as raw:
     cache=tmp/"rr-diagnostics-view"
     for name in ("unified-tick.sh","cache-policy.sh","publish.sh","publish.uc","history-append.sh","history-append.uc","drop-privileges"):
         p=here/name;p.write_text("exit 0\n");p.chmod(0o755 if name=="drop-privileges" else 0o644)
+    (here/"cache-policy.sh").write_text("rr_ram_ready() { return 0; }\n")
     idcmd=mock/"id";idcmd.write_text('#!/bin/sh\ncase "$*" in "-u") echo 0;; "-u rrdiag"|"-g rrdiag") echo 65534;; *) exit 1;; esac\n');idcmd.chmod(0o755)
     s=(root/"lab/pilot/local-loop.sh").read_text()
     s=s.replace("/tmp",str(tmp)).replace("/etc",str(etc)).replace("/usr/libexec",str(usr/"libexec")).replace(" /usr "," "+str(usr)+" ").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(mock)+":/usr/sbin:/usr/bin:/sbin:/bin")

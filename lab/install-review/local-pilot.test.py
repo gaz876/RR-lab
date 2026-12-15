@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory(prefix="rr-pilot-") as raw:
     conf=etc/"rr-diagnostics";cache=tmp/"rr-diagnostics-view"
     for name in ("unified-tick.sh","cache-policy.sh","publish.sh","publish.uc","history-append.sh","history-append.uc","drop-privileges"):
         p=here/name;p.write_text("exit 0\n");p.chmod(0o755 if name=="drop-privileges" else 0o644)
+    (here/"cache-policy.sh").write_text("rr_ram_ready() { return 0; }\n")
     def cmd(name,body):
         p=mock/name;p.write_text("#!/bin/sh\n"+body+"\n");p.chmod(0o755)
     cmd("id",'case "$*" in "-u") echo 0;; "-u rrdiag"|"-g rrdiag") echo 65534;; *) exit 1;; esac')

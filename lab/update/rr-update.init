@@ -4,6 +4,7 @@ USE_PROCD=1
 START=96
 STOP=9
 start_service() {
+    return 1 # RR_R7_NAND: no automatic update staging
     [ ! -e /etc/rr-install-in-progress ] && [ ! -L /etc/rr-install-in-progress ] || return 1
     [ "$#" -eq 0 ] && [ "$(id -u)" = 0 ] || return 1
     local here=/usr/libexec/rr-diagnostics-v3/lab/update

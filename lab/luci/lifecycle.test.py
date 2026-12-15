@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory(prefix="rr-life-") as raw:
     def patch(s):
         return s.replace("/usr/libexec/rr-diagnostics-v3",str(base)).replace("/etc/rr-diagnostics",str(conf)).replace("/tmp/rr-diagnostics-view",str(cache)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin")
     for name in ["unified-loop.sh","cache-policy.sh","publish.sh","publish.uc","unified-tick.sh","history-append.sh","history-append.uc"]:
-        p=here/name;p.write_text(patch((ROOT/name).read_text()));p.chmod(0o644)
+        p=here/name;p.write_text(patch((ROOT/name).read_text().replace("    rr_ram_ready || return 1\n","")));p.chmod(0o644)
     helper=here/"drop-privileges";helper.write_text("fixture\n");helper.chmod(0o755)
     marker=conf/"v3-enabled"
     def setmarker(value):

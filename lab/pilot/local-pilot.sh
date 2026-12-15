@@ -45,6 +45,8 @@ else fail package_manager_unknown; fi
 for p in / /usr /etc /usr/libexec "$base" "$base/lab" "$here"; do vendor_parent "$p" || fail unsafe_package_path; done
 for p in unified-tick.sh cache-policy.sh publish.sh publish.uc history-append.sh history-append.uc; do file "$here/$p" 0:0:644 || fail unsafe_package_file; done
 file "$here/drop-privileges" 0:0:755 || fail unsafe_package_file
+. "$here/cache-policy.sh"
+rr_ram_ready || fail unsafe_runtime_filesystem
 dir /tmp 0:0:1777 || fail unsafe_tmp
 ! exists /etc/rr-install-in-progress || fail installation_blocked
 uid="$(id -u rrdiag)" || fail rrdiag_account_required

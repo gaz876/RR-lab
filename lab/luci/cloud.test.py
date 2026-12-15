@@ -45,7 +45,7 @@ printf('%J\\n',request===null?status():setPolicy(request));
     sync=d/"sync";sync.mkdir(mode=0o700);os.chown(sync,u.pw_uid,u.pw_gid)
     hit=sync/"hit";started=sync/"started";resume=sync/"resume"
     for srcp,dst in [(ROOT/"cache-policy.sh",lc/"cache-policy.sh"),(ROOT/"publish.uc",lc/"publish.uc"),(ROOT.parent/"snapshot-v3/managed-send.sh",sv/"managed-send.sh")]:
-        dst.write_text(srcp.read_text().replace("/etc/rr-diagnostics",str(cfg)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin"))
+        dst.write_text(srcp.read_text().replace("    rr_ram_ready || return 1\n","").replace("/etc/rr-diagnostics",str(cfg)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin"))
     # Actual ucode runtime must be readable by the fixture user; check explicitly.
     snapshot={"v":3,"telemetry":{"v":1,"uptime_s":123,"mem_total_kib":524288,"mem_available_kib":250000,"load1_milli":250},"inventory":None,"services":None,"network":None}
     collector=lc/"collect-unprivileged.sh"

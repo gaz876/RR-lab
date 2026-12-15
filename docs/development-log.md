@@ -349,3 +349,7 @@ Both downloaded ZIP digests matched GitHub's metadata. Both internal package che
 ## 2026-12-15: r7 diagnostics on stock Routerich
 
 Base 21f6d829bf9f8643dd927fa209b3eac1093f3722. [Hardware evidence, security decision and acceptance](r7-routerich-acceptance-ru.md). No root status bridge: upstream methods return prohibited data before any client-side projection. Passive fixed-name observations and ubus object visibility do not prove working VPN, service state or WAN connectivity. r5/r6 report readers remain supported by the new validators. The live router, cloud, trusted keys and main are unchanged.
+
+### r7 NAND acceptance gate
+
+See [RAM-only operation, opt-in SSD, and read-only NAND audit](r7-nand-policy-ru.md). The first r7 diagnostic build predates this gate; do not use its artifacts for acceptance. The guarded branch uses a real tmpfs/swap preflight and keeps background native update staging disabled. No live overlay, SSD, or flash observed or changed.

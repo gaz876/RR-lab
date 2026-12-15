@@ -1,6 +1,7 @@
 #!/bin/sh
 # Trusted root orchestrator; no installation. Missing local facts fail closed.
 set -efu
+exit 2 # RR_R7_NAND: no automatic update staging
 [ "$#" -eq 0 ] && [ "$(id -u)" = 0 ] || exit 2
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH LC_ALL=C

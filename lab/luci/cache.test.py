@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix="rr-cache-fixture-") as raw:
         marker.write_text(value);os.chown(marker,0,user.pw_gid);marker.chmod(0o640)
     enable()
     for name in ["cache-policy.sh","collect-unprivileged.sh","cache-tick.sh","publish.sh","publish.uc","cache-loop.sh"]:
-        text=(ROOT/name).read_text().replace("/usr/libexec/rr-diagnostics-v3/lab/luci",str(here)).replace("/tmp/rr-diagnostics-view",str(cache)).replace("/etc/rr-diagnostics",str(config)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin")
+        text=(ROOT/name).read_text().replace("    rr_ram_ready || return 1\n","").replace("/usr/libexec/rr-diagnostics-v3/lab/luci",str(here)).replace("/tmp/rr-diagnostics-view",str(cache)).replace("/etc/rr-diagnostics",str(config)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin")
         (here/name).write_text(text)
     # Build the actual helper; fixture changes fixed path and dedicated account only.
     source=(ROOT/'drop-privileges.c').read_text().replace('/usr/libexec/rr-diagnostics-v3/lab/luci',str(here)).replace('getpwnam("rrdiag")','getpwnam("nobody")').replace('getgrnam("rrdiag")','getgrnam("'+__import__('grp').getgrgid(user.pw_gid).gr_name+'")')

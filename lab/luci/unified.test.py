@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(prefix="rr-unified-") as raw:
     put("v3-enabled","1\n");put("v3-cloud-enabled","1\n")
     put("v3-endpoint","https://telemetry.invalid/v3/telemetry\n");put("v3-token","0"*64+"\n")
     for name in ["cache-policy.sh","collect-unprivileged.sh","unified-tick.sh","publish.sh","publish.uc","history-append.sh","history-append.uc","unified-loop.sh"]:
-        text=(ROOT/name).read_text().replace("/usr/libexec/rr-diagnostics-v3/lab/luci",str(here)).replace("/tmp/rr-diagnostics-view",str(cache)).replace("/etc/rr-diagnostics",str(cfg)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin")
+        text=(ROOT/name).read_text().replace("    rr_ram_ready || return 1\n","").replace("/usr/libexec/rr-diagnostics-v3/lab/luci",str(here)).replace("/tmp/rr-diagnostics-view",str(cache)).replace("/etc/rr-diagnostics",str(cfg)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin")
         (here/name).write_text(text)
     (sv/"send-snapshot.sh").write_text((ROOT.parent/"snapshot-v3/send-snapshot.sh").read_text().replace("/etc/rr-diagnostics",str(cfg)).replace("rrdiag","nobody").replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin"))
     source=(ROOT/"drop-privileges.c").read_text().replace("/usr/libexec/rr-diagnostics-v3/lab/luci",str(here)).replace("/usr/libexec/rr-diagnostics-v3/lab/snapshot-v3",str(sv)).replace('getpwnam("rrdiag")','getpwnam("nobody")').replace('getgrnam("rrdiag")','getgrnam("'+__import__("grp").getgrgid(u.pw_gid).gr_name+'")')

@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory(prefix="rr-history-") as raw:
     bin=d/"bin";bin.mkdir();(bin/"ucode").symlink_to(os.environ["RR_UCODE"])
     marker=cfg/"v3-enabled";marker.write_text("1\n");os.chown(marker,0,u.pw_gid);marker.chmod(0o640)
     for name in ("history-append.sh","history-append.uc","cache-policy.sh"):
-        (here/name).write_text((ROOT/name).read_text().replace("/tmp/rr-diagnostics-view",str(cache)).replace("/etc/rr-diagnostics",str(cfg)).replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin"))
+        (here/name).write_text((ROOT/name).read_text().replace("    rr_ram_ready || return 1\n","").replace("/tmp/rr-diagnostics-view",str(cache)).replace("/etc/rr-diagnostics",str(cfg)).replace("PATH=/usr/sbin:/usr/bin:/sbin:/bin","PATH="+str(bin)+":/usr/sbin:/usr/bin:/sbin:/bin"))
     dst=cache/"history.json"
     snap={"v":3,"telemetry":{"v":1,"uptime_s":0,"mem_total_kib":524288,"mem_available_kib":250000,"load1_milli":250},"inventory":None,"services":None,"network":None}
     def call(x,expect=0):

@@ -34,6 +34,8 @@ gid="$(id -g rrdiag)" || exit 3
 for p in / /usr /etc /usr/libexec /usr/libexec/rr-diagnostics-v3 /usr/libexec/rr-diagnostics-v3/lab "$here"; do vendor_parent "$p" || exit 3; done
 for p in unified-tick.sh cache-policy.sh publish.sh publish.uc history-append.sh history-append.uc; do file "$here/$p" 0:0:644 || exit 3; done
 file "$here/drop-privileges" 0:0:755 || exit 3
+. "$here/cache-policy.sh"
+rr_ram_ready || exit 3
 policy(){
     ! exists /etc/rr-install-in-progress || return 1
     dir "$conf" "0:$gid:750" || return 1
