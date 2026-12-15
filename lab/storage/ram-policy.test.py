@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(dir="/dev/shm") as shm, tempfile.TemporaryDirec
     # Translate only fixed absolute paths and, if requested, the kernel
     # block-node predicate. No production paths or test switches are changed.
     for name in ("ls", "stat"):
-        p = binpath / name
+        p = binpath / ("rr_fixture_" + name)
         p.write_text("""#!/bin/sh
 set -eu
 """ + (f"""
@@ -58,6 +58,9 @@ exec {shutil.which("ls")} "$@"
                 .replace("/proc/swaps", str(swap))
                 .replace("/sys", str(sysfs))
                 .replace("/dev/zram", f"{dev}/zram"))
+        # Some BusyBox builds prefer builtin applets over PATH. Use unique
+        # fixture command names so the synthetic metadata cannot be bypassed.
+        code = code.replace("$(stat ", "$(rr_fixture_stat ").replace("$(ls -A ", "$(rr_fixture_ls -A ")
         if fake_block:
             block_check = '[ -b "$rr_node" ]'
             assert code.count(block_check) == 1
@@ -65,9 +68,11 @@ exec {shutil.which("ls")} "$@"
         policy.write_text(code)
         env = dict(os.environ, PATH=f"{binpath}:{os.environ['PATH']}", LC_ALL="C", **knobs)
         for shell in shells:
-            r = subprocess.run(shell + ['-efu', '-c', '. "$1"; rr_ram_ready', "sh", str(policy)],
-                               env=env, capture_output=True, timeout=3)
-            assert r.returncode == rc, (label, shell, r.returncode, r.stderr)
+            args = ['-c', '. "$1"; rr_ram_ready', "sh", str(policy)]
+            r = subprocess.run(shell + ['-efu'] + args, env=env, capture_output=True, timeout=3)
+            if r.returncode != rc:
+                traced = subprocess.run(shell + ['-efux'] + args, env=env, capture_output=True, timeout=3)
+                raise AssertionError((label, shell, r.returncode, traced.stderr.decode(errors="replace")))
         cases += 1
 
     common = dict(initstate="1", disksize="253755392", dev="254:0",
