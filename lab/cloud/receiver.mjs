@@ -1,9 +1,11 @@
 // Inactive receiver candidate for the existing v3 HTTPS client.
-const packages=['apk-tools','opkg','busybox','curl','procd','podkop','luci-app-podkop','sing-box','tailscale','dnsmasq','dnsmasq-full','firewall4'];
-const services=['podkop','sing-box','tailscale','dnsmasq'];
+const packages1=['apk-tools','opkg','busybox','curl','procd','podkop','luci-app-podkop','sing-box','tailscale','dnsmasq','dnsmasq-full','firewall4'];
+const packages2=[...packages1,...['apk-mbedtls','zeroblock','zapret2','sing-box-rr','xray-core','tailscale-lite']];
+const services1=['podkop','sing-box','tailscale','dnsmasq'];
+const services2=[...services1,...['zeroblock','zapret2','xray']];
 const serviceStates=['unknown','not_registered','no_instances','running','stopped','partial'];
 const listeners=['unknown','not_observed','tcp_only','udp_only','tcp_udp'];
-const wan=['unknown','up','down','pending','unavailable'];
+const wan=['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply'];
 const tail=['unknown','running','starting','needs_login','needs_approval','stopped','no_state'];
 const exact=(o,k)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -12,17 +14,24 @@ function metrics(x){
  integer(x.uptime_s,0,4294967295)&&integer(x.mem_total_kib,1,16777216)&&integer(x.mem_available_kib,0,x.mem_total_kib)&&integer(x.load1_milli,0,1000000);
 }
 function inventory(x){
- if(!exact(x,['v','manager','packages'])||x.v!==1||!['apk','opkg','unknown','ambiguous'].includes(x.manager)||!exact(x.packages,packages))return false;
+ if(!exact(x,['v','manager','packages'])||(x.v!==1&&x.v!==2)||!['apk','opkg','unknown','ambiguous'].includes(x.manager))return false;
+ const packages=x.v===1?packages1:packages2;
+ if(!exact(x.packages,packages))return false;
  const known=['apk','opkg'].includes(x.manager);
  return packages.every(n=>{
   const p=x.packages[n];
   if(exact(p,['state'])&&p.state==='unknown')return true;
   if(!known)return false;
-  if(exact(p,['state'])&&p.state==='absent')return true;
-  return exact(p,['state','version'])&&p.state==='installed'&&typeof p.version==='string'&&p.version.length<=48&&/^[0-9][0-9A-Za-z.+~_-]*$/.test(p.version)&&!/[\r\n]/.test(p.version);
+  if(exact(p,['state'])&&(p.state==='absent'||(x.v===2&&p.state==='installed')))return true;
+  return exact(p,['state','version'])&&p.state==='installed'&&typeof p.version==='string'&&p.version.length<=(x.v===2?18:48)&&/^[0-9][0-9A-Za-z.+~_-]*$/.test(p.version)&&!/[\r\n]/.test(p.version);
  });
 }
-function service(x){return exact(x,['v','services'])&&x.v===1&&exact(x.services,services)&&services.every(n=>serviceStates.includes(x.services[n]));}
+function service(x){
+ if(!exact(x,['v','services'])||(x.v!==1&&x.v!==2))return false;
+ const services=x.v===1?services1:services2;
+ const states=x.v===1?serviceStates:[...serviceStates,'denied','invalid_reply'];
+ return exact(x.services,services)&&services.every(n=>states.includes(x.services[n]));
+}
 function network(x){
  return exact(x,['v','wan','wan6','tailscale_backend','dns_listener','proxy_listener','dns','internet','tailnet_peer','client_vpn'])&&
  (x.v===1||x.v===2)&&wan.includes(x.wan)&&wan.includes(x.wan6)&&tail.includes(x.tailscale_backend)&&listeners.includes(x.dns_listener)&&listeners.includes(x.proxy_listener)&&

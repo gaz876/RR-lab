@@ -15,11 +15,18 @@ state() {
     value=unknown
     if [ -r "$parser" ] && command -v timeout >/dev/null 2>&1 &&
         command -v ucode >/dev/null 2>&1 && command -v "$1" >/dev/null 2>&1; then
-        if (ulimit -f 128 && timeout -s KILL 3 "$@") >"$dir/reply" 2>/dev/null &&
+        rc=0
+        (ulimit -S -f 128 && timeout -s KILL 3 "$@") >"$dir/reply" 2>/dev/null || rc=$?
+        if [ "$kind" = wan ]; then
+            # libubus statuses. An object absent OR hidden from rrdiag can both
+            # report NOT_FOUND. This is not a WAN-down verdict.
+            case "$rc" in 4) value=not_visible;; 6) value=denied;; esac
+        fi
+        if [ "$rc" -eq 0 ] &&
             [ "$(wc -c <"$dir/reply")" -le 65536 ]; then
             if result="$(timeout -s KILL 2 ucode "$parser" "$kind" "$dir/reply" 2>/dev/null)"; then
                 case "$kind:$result" in
-                    wan:up|wan:down|wan:pending|wan:unavailable|tailscale:running|tailscale:starting|tailscale:needs_login|tailscale:needs_approval|tailscale:stopped|tailscale:no_state) value="$result";;
+                    wan:up|wan:down|wan:pending|wan:unavailable|wan:invalid_reply|tailscale:running|tailscale:starting|tailscale:needs_login|tailscale:needs_approval|tailscale:stopped|tailscale:no_state) value="$result";;
                 esac
             fi
         fi

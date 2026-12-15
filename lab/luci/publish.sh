@@ -21,7 +21,7 @@ tmp="$(mktemp "$dir/.snapshot.XXXXXX")" || exit 3
 trap 'rm -f "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 # Private regular temporary file; no partial data ever published.
-if ! (ulimit -f 8; timeout -s KILL 3 ucode "$here/publish.uc") >"$tmp" 2>/dev/null; then exit 3; fi
+if ! (ulimit -S -f 8 && timeout -s KILL 3 ucode "$here/publish.uc") >"$tmp" 2>/dev/null; then exit 3; fi
 size="$(wc -c <"$tmp")"
 [ "$size" -gt 0 ] && [ "$size" -le 2049 ] || exit 3
 chmod 600 "$tmp" || exit 3

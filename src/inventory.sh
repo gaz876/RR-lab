@@ -20,8 +20,8 @@ valid=0
 case "$manager" in
     apk|opkg)
         if command -v timeout >/dev/null 2>&1 &&
-            (ulimit -f 256 && case "$manager" in
-                apk) timeout -s KILL 5 apk query --fields name,version --installed '*' ;;
+            (ulimit -S -f 256 && case "$manager" in
+                apk) timeout -s KILL 5 apk --no-network query --fields name,version --installed '*' ;;
                 opkg) timeout -s KILL 5 opkg list-installed ;;
             esac) >"$dir/list" 2>/dev/null &&
             [ "$(wc -c <"$dir/list")" -le 131072 ]; then
@@ -34,7 +34,7 @@ esac
 # invalidate absence claims, including duplicates and incomplete apk records.
 awk -v manager="$manager" -v valid="$valid" '
 BEGIN {
-    n=split("apk-tools opkg busybox curl procd podkop luci-app-podkop sing-box tailscale dnsmasq dnsmasq-full firewall4", names, " ")
+    n=split("apk-tools opkg busybox curl procd podkop luci-app-podkop sing-box tailscale dnsmasq dnsmasq-full firewall4 apk-mbedtls zeroblock zapret2 sing-box-rr xray-core tailscale-lite", names, " ")
     for(i=1;i<=n;i++) wanted[names[i]]=1
 }
 function remember(name, ver) {
@@ -66,11 +66,12 @@ function remember(name, ver) {
 END {
     # A successful but empty/incomplete listing cannot establish absence.
     if(pending!="" || count==0 || !("busybox" in seen)) bad=1
-    printf "{\"v\":1,\"manager\":\"%s\",\"packages\":{",manager
+    printf "{\"v\":2,\"manager\":\"%s\",\"packages\":{",manager
     for(i=1;i<=n;i++) {
         name=names[i]
         printf "%s\"%s\":",i==1?"":",",name
         if(!valid || bad || name in invalid) printf "{\"state\":\"unknown\"}"
+        else if(name in versions && length(versions[name])>18) printf "{\"state\":\"installed\"}"
         else if(name in versions) printf "{\"state\":\"installed\",\"version\":\"%s\"}",versions[name]
         else printf "{\"state\":\"absent\"}"
     }

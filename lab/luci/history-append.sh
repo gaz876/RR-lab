@@ -25,7 +25,7 @@ tmp="$dir/.history-next"
 trap 'rm -f "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 [ ! -L "$tmp" ] && [ -f "$tmp" ] && [ "$(stat -c '%u:%a:%h' "$tmp")" = "0:600:1" ] || exit 3
-if ! (ulimit -f 264; timeout -s KILL 3 ucode "$here/history-append.uc") >"$tmp" 2>/dev/null; then exit 3; fi
+if ! (ulimit -S -f 264 && timeout -s KILL 3 ucode "$here/history-append.uc") >"$tmp" 2>/dev/null; then exit 3; fi
 size="$(wc -c <"$tmp")"
 [ "$size" -gt 0 ] && [ "$size" -le 132000 ] || exit 3
 rr_cache_enabled || exit 2

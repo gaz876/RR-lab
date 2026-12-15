@@ -42,6 +42,7 @@ jobs:
           sudo python3 lab/install-review/cgroup-drain.test.py
           sh -n lab/pilot/local-pilot.sh
           sudo python3 lab/install-review/local-pilot.test.py
+          sudo python3 lab/pilot/vendor-parent.test.py
           sh -n lab/pilot/luci-pilot.sh
           sudo python3 lab/install-review/luci-pilot.test.py
           sh -n lab/pilot/local-loop.sh

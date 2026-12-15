@@ -1,7 +1,9 @@
 // Read-only rpcd lab candidate: no commands, networking, config, or write methods.
 import { lstat, readfile } from 'fs';
-const packages=['apk-tools','opkg','busybox','curl','procd','podkop','luci-app-podkop','sing-box','tailscale','dnsmasq','dnsmasq-full','firewall4'];
-const services=['podkop','sing-box','tailscale','dnsmasq'];
+const packages1=['apk-tools','opkg','busybox','curl','procd','podkop','luci-app-podkop','sing-box','tailscale','dnsmasq','dnsmasq-full','firewall4'];
+const packages2=['apk-tools','opkg','busybox','curl','procd','podkop','luci-app-podkop','sing-box','tailscale','dnsmasq','dnsmasq-full','firewall4','apk-mbedtls','zeroblock','zapret2','sing-box-rr','xray-core','tailscale-lite'];
+const services1=['podkop','sing-box','tailscale','dnsmasq'];
+const services2=['podkop','sing-box','tailscale','dnsmasq','zeroblock','zapret2','xray'];
 function exact(o,k) {
     if(type(o)!='object'||length(keys(o))!=length(k)) return false;
     for(let n in k) if(!exists(o,n)) return false;
@@ -14,24 +16,30 @@ function metric(x) {
         bounded(x.mem_available_kib,0,x.mem_total_kib)&&bounded(x.load1_milli,0,1000000);
 }
 function inventory(x) {
-    if(!exact(x,['v','manager','packages'])||x.v!==1||
-        index(['apk','opkg','unknown','ambiguous'],x.manager)<0||!exact(x.packages,packages)) return false;
+    if(!exact(x,['v','manager','packages'])||(x.v!==1&&x.v!==2)||
+        index(['apk','opkg','unknown','ambiguous'],x.manager)<0) return false;
+    const packages=x.v===1?packages1:packages2;
+    if(!exact(x.packages,packages))return false;
     let known=x.manager=='apk'||x.manager=='opkg';
     for(let n in packages) {
         let p=x.packages[n];
         if(exact(p,['state'])&&p.state==='unknown') continue;
         if(!known) return false;
-        if(exact(p,['state'])&&p.state==='absent') continue;
+        if(exact(p,['state'])&&(p.state==='absent'||(x.v===2&&p.state==='installed'))) continue;
         if(!exact(p,['state','version'])||p.state!=='installed'||type(p.version)!='string'||
-            length(p.version)<1||length(p.version)>48||!match(p.version,/^[0-9]/)||
+            length(p.version)<1||length(p.version)>(x.v===2?18:48)||!match(p.version,/^[0-9]/)||
             match(p.version,/[^0-9A-Za-z.+~_-]/)) return false;
     }
     return true;
 }
 function service(x) {
-    if(!exact(x,['v','services'])||x.v!==1||!exact(x.services,services)) return false;
+    if(!exact(x,['v','services'])||(x.v!==1&&x.v!==2)) return false;
+    const services=x.v===1?services1:services2;
+    const states=['unknown','not_registered','no_instances','running','stopped','partial'];
+    if(x.v===2){push(states,'denied'); push(states,'invalid_reply');}
+    if(!exact(x.services,services)) return false;
     for(let n in services) {
-        if(index(['unknown','not_registered','no_instances','running','stopped','partial'],x.services[n])<0) return false;
+        if(index(states,x.services[n])<0) return false;
     }
     return true;
 }
@@ -40,8 +48,8 @@ const directory='/tmp/rr-diagnostics-view';
 const owner=0;
 function network(x){
     return exact(x,['v','wan','wan6','tailscale_backend','dns_listener','proxy_listener','dns','internet','tailnet_peer','client_vpn'])&&
-      index(['unknown','up','down','pending','unavailable'],x.wan)>=0&&
-      index(['unknown','up','down','pending','unavailable'],x.wan6)>=0&&
+      index(['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply'],x.wan)>=0&&
+      index(['unknown','up','down','pending','unavailable','not_visible','denied','invalid_reply'],x.wan6)>=0&&
       index(['unknown','running','starting','needs_login','needs_approval','stopped','no_state'],x.tailscale_backend)>=0&&
       index(['unknown','not_observed','tcp_only','udp_only','tcp_udp'],x.dns_listener)>=0&&
       index(['unknown','not_observed','tcp_only','udp_only','tcp_udp'],x.proxy_listener)>=0&&
@@ -80,11 +88,18 @@ function getStatus(){
             type(raw)!='string'||length(raw)>2049||length(raw)!=s.size)return {state:'unavailable'};
         const x=json(raw);
         if(!valid(x))return {state:'unavailable'};
-        // Do not return package versions or any raw content in this first view.
-        return {state:'fresh',age_s:age,telemetry:x.telemetry,services:x.services,network:x.network};
+        // Vendor package states only: no versions, raw metadata or settings.
+        let result={state:'fresh',age_s:age,telemetry:x.telemetry,services:x.services,network:x.network};
+        if(x.inventory!==null&&x.inventory.v===2){
+            let packages={};
+            for(let name in ['apk-mbedtls','zeroblock','zapret2','sing-box-rr','xray-core','tailscale-lite'])
+                packages[name]={state:x.inventory.packages[name].state};
+            result.inventory={v:2,packages};
+        }
+        return result;
     } catch(e){return {state:'unavailable'};}
 }
-// Read-only bounded projection of local history. No inventory or raw logs.
+// Read-only bounded projection of local history. Vendor package states only; no versions or raw logs.
 const policyDirectory='/etc/rr-diagnostics';
 function localAllowed(){
     let d=lstat(policyDirectory),m=lstat(policyDirectory+'/v3-enabled');
@@ -117,16 +132,26 @@ function getHistory(){
         for(let r in doc.samples){
             if(!exact(r,['observed_wall_s','snapshot'])||!bounded(r.observed_wall_s,0,4102444800)||!valid(r.snapshot))return {state:'unavailable'};
             const x=r.snapshot,t=x.telemetry,n=x.network,svc=x.services===null?null:x.services.services;
-            push(rows,{observed_wall_s:r.observed_wall_s,uptime_s:t.uptime_s,mem_available_kib:t.mem_available_kib,
-                load1_milli:t.load1_milli,wan:n===null?'unknown':n.wan,
+            let pkg=x.inventory===null?null:x.inventory.packages;
+            let row={observed_wall_s:r.observed_wall_s,uptime_s:t.uptime_s,mem_available_kib:t.mem_available_kib,
+                load1_milli:t.load1_milli,wan:n===null?'unknown':n.wan,wan6:n===null?'unknown':n.wan6,
                 podkop:svc===null?'unknown':svc.podkop,sing_box:svc===null?'unknown':svc['sing-box'],
                 tailscale:n===null?'unknown':n.tailscale_backend,dns_listener:n===null?'unknown':n.dns_listener,
                 proxy_listener:n===null?'unknown':n.proxy_listener,
-                dns:n===null?'not_tested':n.dns,internet:n===null?'not_tested':n.internet});
+                dns:n===null?'not_tested':n.dns,internet:n===null?'not_tested':n.internet};
+            if(svc!==null&&x.services.v===2) {
+                for(let name in ['zeroblock','zapret2','xray'])row[name]=svc[name];
+            }
+            if(pkg!==null&&x.inventory.v===2) {
+                for(let pair in [['apk_mbedtls','apk-mbedtls'],['zeroblock_pkg','zeroblock'],['zapret2_pkg','zapret2'],
+                    ['sing_box_rr','sing-box-rr'],['xray_core','xray-core'],['tailscale_lite','tailscale-lite']])
+                    row[pair[0]]=pkg[pair[1]].state;
+            }
+            push(rows,row);
         }
         if(!localAllowed())return {state:'disabled'};
         const result={state:'available',clock:'unverified',samples:rows};
-        if(length(sprintf('%J',result))>32768)return {state:'unavailable'};
+        if(length(sprintf('%J',result))>40960)return {state:'unavailable'};
         return result;
     }catch(e){return {state:'unavailable'};}
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Local-only pilot loop for inert r4. Never performs a cloud-enabled tick.
+# Local-only pilot loop for inert r6. Never performs a cloud-enabled tick.
 set -efu
 [ "$#" -eq 1 ] && [ "$(id -u)" = 0 ] || exit 2
 case "$1" in --prepare-boot|--run) action="$1";; *) exit 2;; esac
@@ -11,11 +11,27 @@ conf=/etc/rr-diagnostics
 cache=/tmp/rr-diagnostics-view
 exists(){ [ -e "$1" ] || [ -L "$1" ]; }
 dir(){ [ ! -L "$1" ] && [ -d "$1" ] && [ "$(stat -c '%u:%g:%a' "$1")" = "$2" ]; }
+# Only these known vendor parents can use 0775. The checker itself is outside them.
+vendor_parent(){
+    [ ! -L "$1" ] && [ -d "$1" ] || return 1
+    case "$(stat -c '%u:%g:%a' "$1")" in
+        0:0:755) return 0;;
+        0:0:775) ;;
+        *) return 1;;
+    esac
+    case "$1" in /|/etc|/usr/libexec) ;; *) return 1;; esac
+    for d in /usr /usr/sbin; do
+        [ ! -L "$d" ] && [ -d "$d" ] && [ "$(stat -c '%u:%g:%a' "$d")" = 0:0:755 ] || return 1
+    done
+    checker=/usr/sbin/rr-vendor-parent
+    [ ! -L "$checker" ] && [ -f "$checker" ] &&
+      [ "$(stat -c '%u:%g:%a:%h' "$checker")" = 0:0:755:1 ] && "$checker" "$1"
+}
 file(){ [ ! -L "$1" ] && [ -f "$1" ] && [ "$(stat -c '%u:%g:%a:%h' "$1")" = "$2:1" ]; }
 uid="$(id -u rrdiag)" || exit 3
 gid="$(id -g rrdiag)" || exit 3
 [ "$uid" -gt 0 ] && [ "$gid" -gt 0 ] || exit 3
-for p in /etc /usr /usr/libexec /usr/libexec/rr-diagnostics-v3 /usr/libexec/rr-diagnostics-v3/lab "$here"; do dir "$p" 0:0:755 || exit 3; done
+for p in / /usr /etc /usr/libexec /usr/libexec/rr-diagnostics-v3 /usr/libexec/rr-diagnostics-v3/lab "$here"; do vendor_parent "$p" || exit 3; done
 for p in unified-tick.sh cache-policy.sh publish.sh publish.uc history-append.sh history-append.uc; do file "$here/$p" 0:0:644 || exit 3; done
 file "$here/drop-privileges" 0:0:755 || exit 3
 policy(){

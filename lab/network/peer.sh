@@ -19,7 +19,7 @@ if command -v tailscale >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; t
     trap 'rm -rf "$dir"' EXIT
     trap 'exit 1' HUP INT TERM
     rc=0
-    (ulimit -f 8; timeout -s KILL 5 tailscale ping --tsmp --until-direct=false --c=1 --timeout=2s "$peer") >"$dir/reply" 2>/dev/null || rc=$?
+    (ulimit -S -f 8 && timeout -s KILL 5 tailscale ping --tsmp --until-direct=false --c=1 --timeout=2s "$peer") >"$dir/reply" 2>/dev/null || rc=$?
     if [ "$(wc -c <"$dir/reply")" -le 4096 ]; then
         # A local-address response can exit zero; require actual matching TSMP pong.
         if [ "$rc" -eq 0 ] && awk -v ip="$peer" '

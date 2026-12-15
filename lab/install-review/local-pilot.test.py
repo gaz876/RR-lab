@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory(prefix="rr-pilot-") as raw:
         p=mock/name;p.write_text("#!/bin/sh\n"+body+"\n");p.chmod(0o755)
     cmd("id",'case "$*" in "-u") echo 0;; "-u rrdiag"|"-g rrdiag") echo 65534;; *) exit 1;; esac')
     cmd("uname","echo aarch64")
-    cmd("opkg","echo 'rr-diagnostics-v3 - 0.1.0-r5'")
+    cmd("opkg","echo 'rr-diagnostics-v3 - 0.1.0-r6'")
     cmd("ucode","exit 0")
     cmd("ubus","printf '{}\\n'")
     # Test-only fixed paths and mock PATH; no real /etc or /tmp changes.
@@ -25,16 +25,16 @@ with tempfile.TemporaryDirectory(prefix="rr-pilot-") as raw:
         r=subprocess.run(["/bin/sh",str(p),*args],capture_output=True,timeout=8)
         assert r.returncode==rc,(args,r.returncode,r.stdout,r.stderr)
         if out is not None:assert r.stdout.decode().strip()==out
-    run(0,"--check",out="manager=opkg package=r5 configuration=absent cache=absent")
+    run(0,"--check",out="manager=opkg package=r6 configuration=absent cache=absent")
     assert not conf.exists() and not cache.exists()
-    for wrong in ("0.1.0-r4","0.1.0-r6"):
+    for wrong in ("0.1.0-r4","0.1.0-r5"):
         cmd("opkg",f"echo 'rr-diagnostics-v3 - {wrong}'");run(3,"--check")
     (mock/"opkg").unlink()
-    cmd("apk","echo 'rr-diagnostics-v3-0.1.0-r5 aarch64_cortex-a53 {rr-diagnostics-v3} (MIT) [installed]'")
-    run(0,"--check",out="manager=apk package=r5 configuration=absent cache=absent")
-    cmd("apk","echo 'rr-diagnostics-v3-0.1.0-r5 x86_64 [installed]'");run(3,"--check")
+    cmd("apk","echo 'rr-diagnostics-v3-0.1.0-r6 aarch64_cortex-a53 {rr-diagnostics-v3} (MIT) [installed]'")
+    run(0,"--check",out="manager=apk package=r6 configuration=absent cache=absent")
+    cmd("apk","echo 'rr-diagnostics-v3-0.1.0-r6 x86_64 [installed]'");run(3,"--check")
     (mock/"apk").unlink()
-    cmd("opkg","echo 'rr-diagnostics-v3 - 0.1.0-r5'")
+    cmd("opkg","echo 'rr-diagnostics-v3 - 0.1.0-r6'")
     run(3,"--sample")
     run(0,"--prepare-local",out="local_pilot_prepared")
     assert (conf/"v3-enabled").read_bytes()==b"1\n"

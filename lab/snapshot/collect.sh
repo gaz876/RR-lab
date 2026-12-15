@@ -13,5 +13,5 @@ trap 'exit 1' HUP INT TERM
 command -v ucode >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || exit 3
 (ulimit -S -f 8 && timeout -s KILL 3 /bin/sh "$root/src/sample.sh") >"$dir/telemetry" 2>/dev/null || exit 3
 (ulimit -S -f 8 && timeout -s KILL 8 /bin/sh "$root/src/inventory.sh") >"$dir/inventory" 2>/dev/null || : >"$dir/inventory"
-(ulimit -S -f 8 && timeout -s KILL 25 /bin/sh "$root/lab/services/collect.sh") >"$dir/services" 2>/dev/null || : >"$dir/services"
+(ulimit -S -f 8 && timeout -s KILL 30 /bin/sh "$root/lab/services/collect.sh") >"$dir/services" 2>/dev/null || : >"$dir/services"
 timeout -s KILL 3 ucode "$here/encode.uc" "$dir/telemetry" "$dir/inventory" "$dir/services" 2>/dev/null

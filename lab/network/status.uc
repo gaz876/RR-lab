@@ -28,5 +28,6 @@ if(length(ARGV)==2 && index(['wan','tailscale'],ARGV[0])>=0) {
             result=ARGV[0]=='wan'?wan(o):tailscale(o);
         }
     } catch(e) {result='unknown';}
+    if(ARGV[0]==='wan'&&result==='unknown')result='invalid_reply';
 }
 printf('%s\n',result);

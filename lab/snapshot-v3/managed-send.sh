@@ -31,7 +31,7 @@ command -v timeout >/dev/null 2>&1 && command -v ucode >/dev/null 2>&1 || exit 3
 dir="$(mktemp -d /tmp/rr-managed-v3.XXXXXX)" || exit 3
 trap 'rm -rf "$dir"' EXIT
 trap 'exit 1' HUP INT TERM
-(ulimit -f 8; timeout -s KILL 75 /bin/sh "$here/../luci/collect-unprivileged.sh") >"$dir/raw" 2>/dev/null || exit 3
+(ulimit -S -f 256 && ulimit -H -f 256 && ulimit -S -f 8 && timeout -s KILL 92 /bin/sh "$here/../luci/collect-unprivileged.sh") >"$dir/raw" 2>/dev/null || exit 3
 [ "$(wc -c <"$dir/raw")" -le 2049 ] || exit 3
 payload="$(timeout -s KILL 3 ucode "$here/../luci/publish.uc" <"$dir/raw" 2>/dev/null)" || exit 3
 [ -n "$payload" ] && [ "$(printf '%s' "$payload" | wc -c)" -le 2048 ] || exit 3

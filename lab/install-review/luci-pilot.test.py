@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix="rr-luci-pilot-") as raw:
     # Fixed paths only, do not recursively rewrite already substituted paths.
     s=s.replace("source=/usr/libexec/rr-diagnostics-v3/lab/luci/root","source="+str(base))
     s=s.replace("/tmp/rr-diagnostics-view",str(cache)).replace("! -L /tmp","! -L "+str(tmp)).replace("'%u:%g:%a' /tmp","'%u:%g:%a' "+str(tmp))
-    s=s.replace("/etc/rr-diagnostics",str(conf)).replace("/etc/rr-install-in-progress",str(etc/"rr-install-in-progress"))
+    s=s.replace("/etc/rr-diagnostics",str(conf)).replace("/etc/rr-install-in-progress",str(etc/"rr-install-in-progress")).replace("vendor_parent / && vendor_parent /etc ||", "vendor_parent "+str(d)+" && vendor_parent "+str(etc)+" ||")
     # Destinations need prefix, source must use the original relative path.
     s=s.replace('src="$source$dst"','src="$source${dst#'+str(d)+'}"'.replace("\\$","$"))
     for rel in paths:s=s.replace("        /"+rel,"        "+str(d/rel))

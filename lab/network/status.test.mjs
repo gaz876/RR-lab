@@ -20,12 +20,12 @@ test('real pinned ucode parses only typed WAN and backend states',()=>{
    }
    for(const [up,pending,available,result] of [
       [true,false,true,'up'],[false,true,true,'pending'],[false,false,true,'down'],
-      [false,false,false,'unavailable'],[true,true,true,'unknown'],[true,false,false,'unknown'],
-      [1,false,true,'unknown'],[false,false,null,'unknown']
+      [false,false,false,'unavailable'],[true,true,true,'invalid_reply'],[true,false,false,'invalid_reply'],
+      [1,false,true,'invalid_reply'],[false,false,null,'invalid_reply']
    ])assert.equal(parse('wan',JSON.stringify({up,pending,available,'ipv4-address':[{address:'SECRET_FIXTURE'}]})),result);
    for(const [value,result] of [['Running','running'],['Starting','starting'],['NeedsLogin','needs_login'],['NeedsMachineAuth','needs_approval'],['Stopped','stopped'],['NoState','no_state'],['future','unknown'],[true,'unknown']])
      assert.equal(parse('tailscale',JSON.stringify({BackendState:value,Self:{HostName:'SECRET_FIXTURE'}})),result);
-   for(const raw of ['{','[]','{}','null',' '.repeat(65537)])assert.equal(parse('wan',raw),'unknown');
+   for(const raw of ['{','[]','{}','null',' '.repeat(65537)])assert.equal(parse('wan',raw),'invalid_reply');
    assert.equal(parse('invalid','{}'),'unknown');
  }finally{rmSync(d,{recursive:true,force:true});}
 });
@@ -45,7 +45,7 @@ test('shell collector permits fixed read-only calls, discards private data and e
      '#!/bin/sh','[ "$#" -eq 5 ] && [ "$1 $2 $3 $5" = "-t 2 call status" ] || exit 98',
      'case "$4" in',
      'network.interface.wan) printf \'%s\\n\' \'{"up":true,"pending":false,"available":true,"dns-server":["SECRET_FIXTURE"],"data":{"password":"SECRET_FIXTURE"}}\' ;;',
-     'network.interface.wan6) printf \'%s\\n\' \'{"up":true,"pending":false,"available":true}\' ; exit 1 ;;',
+     'network.interface.wan6) printf \'%s\\n\' \'{"up":true,"pending":false,"available":true}\' ; exit 4 ;;',
      '*) exit 99;;','esac'
    ].join('\n')+'\n');
    writeFileSync(ts,[
@@ -55,11 +55,14 @@ test('shell collector permits fixed read-only calls, discards private data and e
    chmodSync(ubus,0o700);chmodSync(ts,0o700);
    const run=()=>spawnSync('/bin/sh',[join(d,'collect.sh')],{encoding:'utf8',timeout:18000});
    let r=run();assert.equal(r.status,0,r.stderr);
-   const expected={v:1,wan:'up',wan6:'unknown',tailscale_backend:'running',dns:'not_tested',internet:'not_tested',tailnet_peer:'not_tested',client_vpn:'not_tested'};
+   const expected={v:1,wan:'up',wan6:'not_visible',tailscale_backend:'running',dns:'not_tested',internet:'not_tested',tailnet_peer:'not_tested',client_vpn:'not_tested'};
    assert.deepEqual(JSON.parse(r.stdout),expected);assert.ok(validateNetwork(JSON.parse(r.stdout)));
    assert.ok(!r.stdout.includes('SECRET_FIXTURE'));
    writeFileSync(ts,'#!/bin/sh\nprintf "%s\\n" \'{"BackendState":"Running"}\'\nexit 1\n');
    r=run();assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),{...expected,tailscale_backend:'unknown'});
+   writeFileSync(ubus,'#!/bin/sh\nexit 6\n');
+   r=run();assert.equal(r.status,0,r.stderr);
+   assert.deepEqual(JSON.parse(r.stdout),{...expected,wan:'denied',wan6:'denied',tailscale_backend:'unknown'});
    for(const bad of [{...expected,raw:'SECRET_FIXTURE'},{...expected,dns:'ok'},{...expected,client_vpn:'vpn'},{...expected,wan:true}])assert.equal(validateNetwork(bad),false);
  }finally{rmSync(d,{recursive:true,force:true});}
 });

@@ -27,7 +27,7 @@ function run({apk,opkg,timeout=true,fail=false,oversize=false,hang=false}={}) {
       const data=join(d,name+'.txt');
       writeFileSync(data,oversize?'x'.repeat(300000):fixture);
       const check=name==='apk'
-        ? '[ "$*" = "query --fields name,version --installed *" ] || exit 2'
+        ? '[ "$*" = "--no-network query --fields name,version --installed *" ] || exit 2'
         : '[ "$*" = "list-installed" ] || exit 2';
       writeFileSync(join(d,name),'#!/bin/sh\n'+check+(hang?'\nwhile :; do :; done\n':'')+'\ncat "'+data+'"\nexit '+(fail?1:0)+'\n');
       chmodSync(join(d,name),0o700);

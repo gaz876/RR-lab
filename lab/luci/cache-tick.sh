@@ -27,7 +27,7 @@ tmp="$(mktemp "$dir/.collect.XXXXXX")" || exit 3
 [ "$(stat -c '%u:%a:%h' "$here/drop-privileges")" = "0:755:1" ] || exit 3
 # Fixed native helper clears groups and drops real/effective/saved IDs.
 # Root opens only its private capture file. No SUID or arbitrary exec.
-if ! (ulimit -f 8; timeout -s KILL 78 "$here/drop-privileges") >"$tmp" 2>/dev/null; then exit 3; fi
+if ! (ulimit -S -f 256 && ulimit -H -f 256 && ulimit -S -f 8 && timeout -s KILL 92 "$here/drop-privileges") >"$tmp" 2>/dev/null; then exit 3; fi
 size="$(wc -c <"$tmp")"
 [ "$size" -gt 0 ] && [ "$size" -le 2049 ] || exit 3
 rr_cache_enabled || exit 2

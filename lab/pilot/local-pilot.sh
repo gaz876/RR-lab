@@ -1,5 +1,5 @@
 #!/bin/sh
-# Owner-run, local-only pilot for the verified inert r5 package.
+# Owner-run, local-only pilot for the verified inert r6 package.
 # Not an installer. No service activation, cloud requests or network changes.
 set -efu
 [ "$#" -eq 1 ] && [ "$(id -u)" = 0 ] || exit 2
@@ -14,19 +14,35 @@ cache=/tmp/rr-diagnostics-view
 fail(){ printf '%s\n' "$1" >&2; exit 3; }
 exists(){ [ -e "$1" ] || [ -L "$1" ]; }
 dir(){ [ ! -L "$1" ] && [ -d "$1" ] && [ "$(stat -c '%u:%g:%a' "$1")" = "$2" ]; }
+# Only these known vendor parents can use 0775. The checker itself is outside them.
+vendor_parent(){
+    [ ! -L "$1" ] && [ -d "$1" ] || return 1
+    case "$(stat -c '%u:%g:%a' "$1")" in
+        0:0:755) return 0;;
+        0:0:775) ;;
+        *) return 1;;
+    esac
+    case "$1" in /|/etc|/usr/libexec) ;; *) return 1;; esac
+    for d in /usr /usr/sbin; do
+        [ ! -L "$d" ] && [ -d "$d" ] && [ "$(stat -c '%u:%g:%a' "$d")" = 0:0:755 ] || return 1
+    done
+    checker=/usr/sbin/rr-vendor-parent
+    [ ! -L "$checker" ] && [ -f "$checker" ] &&
+      [ "$(stat -c '%u:%g:%a:%h' "$checker")" = 0:0:755:1 ] && "$checker" "$1"
+}
 file(){ [ ! -L "$1" ] && [ -f "$1" ] && [ "$(stat -c '%u:%g:%a:%h' "$1")" = "$2:1" ]; }
 [ "$(uname -m)" = aarch64 ] || fail wrong_architecture
 for cmd in stat timeout ucode ubus sha256sum mkdir chgrp chmod od tr wc; do command -v "$cmd" >/dev/null || fail "missing_$cmd"; done
 if command -v opkg >/dev/null && ! command -v apk >/dev/null; then
     v="$(timeout -s KILL 3 opkg list-installed rr-diagnostics-v3)" || fail package_query_failed
-    [ "$v" = 'rr-diagnostics-v3 - 0.1.0-r5' ] || fail wrong_package_version
+    [ "$v" = 'rr-diagnostics-v3 - 0.1.0-r6' ] || fail wrong_package_version
     manager=opkg
 elif command -v apk >/dev/null && ! command -v opkg >/dev/null; then
     v="$(timeout -s KILL 3 apk list -I rr-diagnostics-v3)" || fail package_query_failed
-    printf '%s\n' "$v" | grep -Eq '^rr-diagnostics-v3-0\.1\.0-r5 aarch64_cortex-a53( [ -~]*)?$' || fail wrong_package_version
+    printf '%s\n' "$v" | grep -Eq '^rr-diagnostics-v3-0\.1\.0-r6 aarch64_cortex-a53( [ -~]*)?$' || fail wrong_package_version
     manager=apk
 else fail package_manager_unknown; fi
-for p in /etc /usr /usr/libexec "$base" "$base/lab" "$here"; do dir "$p" 0:0:755 || fail unsafe_package_path; done
+for p in / /usr /etc /usr/libexec "$base" "$base/lab" "$here"; do vendor_parent "$p" || fail unsafe_package_path; done
 for p in unified-tick.sh cache-policy.sh publish.sh publish.uc history-append.sh history-append.uc; do file "$here/$p" 0:0:644 || fail unsafe_package_file; done
 file "$here/drop-privileges" 0:0:755 || fail unsafe_package_file
 dir /tmp 0:0:1777 || fail unsafe_tmp
@@ -56,7 +72,7 @@ for name in rr-update rr-diagnostics-v3 rr-diagnostics rr-diagnostics-v2; do
     [ "$(printf '%s' "$result" | tr -d ' \t\r\n')" = '{}' ] || fail existing_rr_service
 done
 if [ "$action" = --check ]; then
-    printf 'manager=%s package=r5 configuration=%s cache=%s\n' "$manager" "$conf_state" "$cache_state"
+    printf 'manager=%s package=r6 configuration=%s cache=%s\n' "$manager" "$conf_state" "$cache_state"
     exit 0
 fi
 if [ "$action" = --prepare-local ]; then

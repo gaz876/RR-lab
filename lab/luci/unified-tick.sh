@@ -30,7 +30,7 @@ tmp="$(mktemp "$dir/.collect.XXXXXX")" || exit 3
 # Root opens only its private capture file. No SUID or arbitrary exec.
 # Give nested collectors room for bounded raw replies; retain a finite hard
 # ceiling after dropping privileges and the final 2049-byte acceptance gate.
-if ! (ulimit -S -f 8 && ulimit -H -f 256 && timeout -s KILL 92 "$here/drop-privileges") >"$tmp" 2>/dev/null; then exit 3; fi
+if ! (ulimit -S -f 256 && ulimit -H -f 256 && ulimit -S -f 8 && timeout -s KILL 92 "$here/drop-privileges") >"$tmp" 2>/dev/null; then exit 3; fi
 size="$(wc -c <"$tmp")"
 [ "$size" -gt 0 ] && [ "$size" -le 2049 ] || exit 3
 rr_cache_enabled || exit 2

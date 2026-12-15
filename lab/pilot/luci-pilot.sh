@@ -12,18 +12,34 @@ cache=/tmp/rr-diagnostics-view
 conf=/etc/rr-diagnostics
 fail(){ printf '%s\n' "$1" >&2; exit 3; }
 exists(){ [ -e "$1" ] || [ -L "$1" ]; }
-safe_dir(){ [ ! -L "$1" ] && [ -d "$1" ] && [ "$(stat -c '%u:%g:%a' "$1")" = 0:0:755 ]; }
+# Only these known vendor parents can use 0775. The checker itself is outside them.
+vendor_parent(){
+    [ ! -L "$1" ] && [ -d "$1" ] || return 1
+    case "$(stat -c '%u:%g:%a' "$1")" in
+        0:0:755) return 0;;
+        0:0:775) ;;
+        *) return 1;;
+    esac
+    case "$1" in /|/etc|/usr/libexec) ;; *) return 1;; esac
+    for d in /usr /usr/sbin; do
+        [ ! -L "$d" ] && [ -d "$d" ] && [ "$(stat -c '%u:%g:%a' "$d")" = 0:0:755 ] || return 1
+    done
+    checker=/usr/sbin/rr-vendor-parent
+    [ ! -L "$checker" ] && [ -f "$checker" ] &&
+      [ "$(stat -c '%u:%g:%a:%h' "$checker")" = 0:0:755:1 ] && "$checker" "$1"
+}
 parents(){
     p="$1"
     while [ "$p" != / ]; do
-        safe_dir "$p" || return 1
+        vendor_parent "$p" || return 1
         p="$(dirname "$p")"
     done
-    safe_dir /
+    vendor_parent /
 }
 regular(){ [ ! -L "$1" ] && [ -f "$1" ] && [ "$(stat -c '%u:%g:%a:%h' "$1")" = "0:0:$2:1" ]; }
 for cmd in stat dirname cmp mktemp ln cp chmod rm wc od tr; do command -v "$cmd" >/dev/null || fail "missing_$cmd"; done
 ! exists /etc/rr-install-in-progress || fail installation_blocked
+vendor_parent / && vendor_parent /etc || fail unsafe_parent
 gid="$(id -g rrdiag)" || fail account_required
 [ "$gid" -gt 0 ] || fail account_required
 [ ! -L "$conf" ] && [ -d "$conf" ] && [ "$(stat -c '%u:%g:%a' "$conf")" = "0:$gid:750" ] || fail local_policy_required
